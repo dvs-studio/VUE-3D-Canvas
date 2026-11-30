@@ -1,8 +1,14 @@
 # AGENTS.md - VUE 3D Canvas Developer Handover
 
-## CONTINUE FROM HERE — 2026-11-28 12:35 WAT — Grok Build — `LOG-2026-11-26-GROK-BUILD-PASS`
+## CONTINUE FROM HERE — 2026-11-30 — Grok-VUEEDGE — `LOG-2026-11-30-GROK-VUEEDGE-PASS`
 
-**Stop. Incomplete. Do not treat any older workflow as proof. Do not treat the workflow started by this handoff push as proof of the remaining work.**
+**Stop is incomplete. The self-host bundle does not contain this pass yet. Do not quote workflow runs from November 25 or the 2026-11-28 handoff push.**
+
+This block wins over older PIN text. Item 1 (2D view does not use the subdivision mesh) is already on `main`. Leave it.
+
+**This session so far:** eraser and brush restack once per pointer flush instead of once per dab. A UV jump stamps once and does not draw a bridge. The live composite no longer fills the dirty rect with grey. The 2D view redraws the visible stack inside the dirty rect so an erase shows immediately. Not packed into `self-host/public/` yet.
+
+**Still to do, in order:** Base Layer checker scale, accordion N-panel plus combo-view drag handle, Rasterize and the Displacement/Normal submenu, Matcap gallery cookie, 3D selection feedback, mask rules, Pattern Craft paint limit, triplanar A/B mix, gallery cards that rebuild from the original blob. Then `npm run host:sync` and a new workflow. Do not cite this docs push as proof.
 
 This block wins over the 2026-11-23 PIN, the 2026-11-25 texture note, and `notes/HANDOFF_GROK_BUILD_STOP_2026-11-26.md` wherever they disagree. That older handoff said "no src change". That sentence is stale. Read this block, then the code.
 
@@ -105,7 +111,7 @@ Short commits through 2–7. Then `npm run host:sync`. Push. Pull after the **ne
 **Active order (check a box only after the step is on `main` and the generated bundle contains it):**
 
 1. [x] Undo 2D subdivision coupling. `Viewport2D` geometry is `activeGeometry` only. Subdivision preview stays on `Viewport3D`. 2D still redraws when `textureVersion` changes. Code is committed. The self-host bundle does **not** contain it yet.
-2. [ ] Eraser lag and brush draw. One visible-layer restack per flush over the union of dab bounds. UV-island clip and island path reset stay. A UV jump larger than `brush.size * 4` resets the path and stamps once, with no bridge. Live composite `clearRect`s the dirty rect. `execute2DPaint` clears the dirty rect and draws the visible stack. Eraser stays `destination-out`. No full-canvas `getImageData` on that path.
+2. [x] Eraser lag and brush draw, in source only (`LOG-2026-11-30-GROK-VUEEDGE-PASS`). One visible-layer restack per flush. UV jump stamps once. Live composite `clearRect`s. 2D dirty rect redraws the stack. Not in the self-host bundle yet.
 3. [ ] Base Layer `tileScale` (default 2), slider, save with the colours, reset with the default colours. Checker cell size comes from `vueBaseTileScale`. Curvature does not override it.
 4. [ ] Accordion N-panel (Display, Unwrap, Channels, Sculpt, Mirror, zoom/overlay) in both UV layouts. Combo-view pointer/touch drag handle. Floating UV controls and the duplicate Smart UV modal removed. Pen path menu stays.
 5. [ ] Rasterize on every special layer, one Displacement/Normal submenu, Matcap JPG alpha cookie, 3D selection feedback preference, mask blank/normal/mix rules.

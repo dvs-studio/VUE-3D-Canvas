@@ -748,3 +748,19 @@ Resume from the top of `AGENTS.md` (`CONTINUE FROM HERE — 2026-11-28`). The wo
 
 **Session end timestamp:** 2026-11-28 12:35 WAT. Resume from this entry.
 
+---
+
+## 2026-11-30 — Grok-VUEEDGE — id `LOG-2026-11-30-GROK-VUEEDGE-PASS`
+
+Same product line as `LOG-GROK-VUEEDGE`. Not the 2026-11-26 build or repair ids. Append only.
+
+There was no uncommitted tree to push. The last painter stop was already on `main`: 2D view uses `activeGeometry` only. This session then changed the paint path in source only.
+
+- One colour restack per pointer flush, over the union of the dab rectangles. Mask and tear layers are not copied in as colour. The grey fill of the dirty rect is gone, so an erase can show the checker.
+- A UV jump larger than four brush sizes resets the path and stamps once. It does not draw a bridge.
+- The 2D view redraws the visible stack inside the dirty rectangle, so an erase is not a copy of the active layer sitting on top of old paint.
+- Not in `self-host/public/` yet. Do not cite an older workflow for this change.
+
+Still open after this entry: Base Layer checker scale, accordion N-panel, combo-view drag handle, Rasterize, Displacement/Normal submenu, Matcap gallery cookie, 3D selection shade, mask rules, Pattern Craft paint limit, triplanar A/B mix, gallery thumbnail repair, then a real `host:sync`.
+
+
