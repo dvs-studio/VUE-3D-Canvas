@@ -912,7 +912,31 @@ export const Viewport2D: React.FC<Viewport2DProps> = ({
         const bw = Math.min(uvCanvasWidth - bx, rad * 2);
         const bh = Math.min(uvCanvasHeight - by, rad * 2);
         if (bw > 0 && bh > 0) {
-          dCtx.drawImage(activeLayer.canvas, bx, by, bw, bh, bx, by, bw, bh);
+          dCtx.save();
+          dCtx.beginPath();
+          dCtx.rect(bx, by, bw, bh);
+          dCtx.clip();
+          dCtx.clearRect(bx, by, bw, bh);
+          dCtx.fillStyle = '#222222';
+          dCtx.fillRect(bx, by, bw, bh);
+          for (let ty = by - (by % 32); ty < by + bh; ty += 32) {
+            for (let tx = bx - (bx % 32); tx < bx + bw; tx += 32) {
+              if ((Math.floor(tx / 32) + Math.floor(ty / 32)) % 2 === 0) {
+                dCtx.fillStyle = '#2b2b2b';
+                dCtx.fillRect(tx, ty, 32, 32);
+              }
+            }
+          }
+          layers.forEach(layer => {
+            if (!layer.visible) return;
+            dCtx.save();
+            dCtx.globalAlpha = layer.opacity / 100;
+            const blend = layer.blendMode === 'normal' ? 'source-over' : layer.blendMode.replace('_', '-') as GlobalCompositeOperation;
+            dCtx.globalCompositeOperation = blend;
+            dCtx.drawImage(layer.canvas, bx, by, bw, bh, bx, by, bw, bh);
+            dCtx.restore();
+          });
+          dCtx.restore();
         }
       }
     }

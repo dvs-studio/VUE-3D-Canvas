@@ -13,6 +13,7 @@ import {
   BrushPreset, 
   Layer,
   BaseLayerSettings,
+  LayerPBRSettings,
   ViewportShadingMode,
   SelectionMask,
   HDRISettings,
@@ -291,7 +292,6 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const pendingPaintEventsRef = useRef<PointerEvent[]>([]);
   const rafPaintHandleRef = useRef<number | null>(null);
   // HANDOFF 2026-11-28 — declared, not wired. Do not delete.
-  // Next agent: use these in flushPendingPaintEvents. See AGENTS.md "CONTINUE FROM HERE".
   const deferCompositeRef = useRef(false);
   const strokeDirtyRef = useRef<{ left: number; top: number; right: number; bottom: number } | null>(null);
 
@@ -1955,6 +1955,68 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     return null;
   };
 
+  const restackColourComposite = (rect: { left: number; top: number; right: number; bottom: number } | null) => {
+    if (!compositeCanvas) return;
+    const cctx = compositeCanvas.getContext('2d');
+    if (!cctx) return;
+    const width = compositeCanvas.width;
+    const height = compositeCanvas.height;
+    const left = rect ? Math.max(0, Math.floor(rect.left)) : 0;
+    const top = rect ? Math.max(0, Math.floor(rect.top)) : 0;
+    const right = rect ? Math.min(width, Math.ceil(rect.right)) : width;
+    const bottom = rect ? Math.min(height, Math.ceil(rect.bottom)) : height;
+    const dirtyWidth = right - left;
+    const dirtyHeight = bottom - top;
+    if (dirtyWidth <= 0 || dirtyHeight <= 0) return;
+    cctx.save();
+    cctx.beginPath();
+    cctx.rect(left, top, dirtyWidth, dirtyHeight);
+    cctx.clip();
+    cctx.clearRect(left, top, dirtyWidth, dirtyHeight);
+    for (const candidate of layers) {
+      if (!candidate.visible || candidate.isGroup || candidate.isBaseLayer) continue;
+      if (candidate.layerRole === 'mask' || candidate.layerRole === 'tear') continue;
+      if (candidate.groupId) {
+        const parent = layers.find(item => item.id === candidate.groupId);
+        if (parent && !parent.visible) continue;
+      }
+      const pbr = candidate.pbrSettings || ({} as LayerPBRSettings);
+      const colorOn = pbr.colorOn ?? !['height', 'normal', 'emission', 'roughness'].includes(candidate.channel);
+      const influence = Math.max(0, Math.min(1, pbr.colorInfluence ?? 1));
+      if (!colorOn || influence <= 0) continue;
+      cctx.save();
+      cctx.globalAlpha = (candidate.opacity / 100) * influence;
+      switch (candidate.blendMode) {
+        case 'multiply': cctx.globalCompositeOperation = 'multiply'; break;
+        case 'screen': cctx.globalCompositeOperation = 'screen'; break;
+        case 'overlay': cctx.globalCompositeOperation = 'overlay'; break;
+        case 'darken': cctx.globalCompositeOperation = 'darken'; break;
+        case 'lighten': cctx.globalCompositeOperation = 'lighten'; break;
+        case 'hard_light': cctx.globalCompositeOperation = 'hard-light'; break;
+        case 'soft_light': cctx.globalCompositeOperation = 'soft-light'; break;
+        case 'difference': cctx.globalCompositeOperation = 'difference'; break;
+        default: cctx.globalCompositeOperation = 'source-over'; break;
+      }
+      if (rect) {
+        const sourceLeft = (left / width) * candidate.canvas.width;
+        const sourceTop = (top / height) * candidate.canvas.height;
+        const sourceWidth = (dirtyWidth / width) * candidate.canvas.width;
+        const sourceHeight = (dirtyHeight / height) * candidate.canvas.height;
+        cctx.drawImage(candidate.canvas, sourceLeft, sourceTop, sourceWidth, sourceHeight, left, top, dirtyWidth, dirtyHeight);
+      } else {
+        cctx.drawImage(candidate.canvas, 0, 0);
+      }
+      cctx.restore();
+    }
+    cctx.restore();
+    if (dynamicTextureRef.current) {
+      dynamicTextureRef.current.generateMipmaps = false;
+      dynamicTextureRef.current.minFilter = THREE.LinearFilter;
+      dynamicTextureRef.current.needsUpdate = true;
+    }
+    needsRenderRef.current = true;
+  };
+
   const executePaintTool = (layer: Layer, x: number, y: number, pressure: number) => {
     // 1. Temporary Selection Mask: Only allow painting inside selection
     if (selectionMask && selectionMask.active && !SelectionTool.isPointInSelection(x, y, selectionMask)) {
@@ -2051,114 +2113,44 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       lastCompositeMirrorPointsRef.current = [];
     }
 
-    // Update only the painted area in the canonical colour composite. The old
-    // path copied the complete active 1K texture on every dab; destination-out
-    // erasing also needs the region recomposited from every visible layer so
-    // lower layers show through correctly.
+    // Update only the painted area. A flush defers this until every sample
+    // in the batch has stamped, so the eraser does not restack per dab.
     const regionTools = ['brush', 'eraser', 'pen', 'blur', 'clone', 'smudge'];
+    const fullRect = compositeCanvas
+      ? { left: 0, top: 0, right: compositeCanvas.width, bottom: compositeCanvas.height }
+      : null;
+    let dirtyRect = fullRect;
     if (compositeCanvas && regionTools.includes(activeTool) && brush.strokeType !== 'dragged-dot') {
-      const cctx = compositeCanvas.getContext('2d');
-      if (cctx) {
-        const radius = Math.max(4, brush.size * 3 + 4);
-        const width = compositeCanvas.width;
-        const height = compositeCanvas.height;
-        const trailPoints = [previousPaintPoint, ...previousMirrorPaintPoints, ...changedPoints];
-        const left = Math.max(0, Math.floor(Math.min(...trailPoints.map(point => point.x)) - radius));
-        const top = Math.max(0, Math.floor(Math.min(...trailPoints.map(point => point.y)) - radius));
-        const right = Math.min(width, Math.ceil(Math.max(...trailPoints.map(point => point.x)) + radius));
-        const bottom = Math.min(height, Math.ceil(Math.max(...trailPoints.map(point => point.y)) + radius));
-        const dirtyWidth = right - left;
-        const dirtyHeight = bottom - top;
-        if (dirtyWidth > 0 && dirtyHeight > 0) {
-          cctx.save();
-          cctx.beginPath();
-          cctx.rect(left, top, dirtyWidth, dirtyHeight);
-          cctx.clip();
-          cctx.clearRect(left, top, dirtyWidth, dirtyHeight);
-          cctx.fillStyle = '#2b2b2b';
-          cctx.fillRect(left, top, dirtyWidth, dirtyHeight);
-
-          for (const candidate of layers) {
-            if (!candidate.visible || candidate.isGroup) continue;
-            if (candidate.groupId) {
-              const parent = layers.find(item => item.id === candidate.groupId);
-              if (parent && !parent.visible) continue;
-            }
-            const pbr = candidate.pbrSettings || ({} as any);
-            const colorOn = pbr.colorOn ?? !['height', 'normal', 'emission', 'roughness'].includes(candidate.channel);
-            const influence = Math.max(0, Math.min(1, pbr.colorInfluence ?? 1));
-            if (!colorOn || influence <= 0) continue;
-
-            cctx.save();
-            cctx.globalAlpha = (candidate.opacity / 100) * influence;
-            switch (candidate.blendMode) {
-              case 'multiply': cctx.globalCompositeOperation = 'multiply'; break;
-              case 'screen': cctx.globalCompositeOperation = 'screen'; break;
-              case 'overlay': cctx.globalCompositeOperation = 'overlay'; break;
-              case 'darken': cctx.globalCompositeOperation = 'darken'; break;
-              case 'lighten': cctx.globalCompositeOperation = 'lighten'; break;
-              case 'hard_light': cctx.globalCompositeOperation = 'hard-light'; break;
-              case 'soft_light': cctx.globalCompositeOperation = 'soft-light'; break;
-              case 'difference': cctx.globalCompositeOperation = 'difference'; break;
-              default: cctx.globalCompositeOperation = 'source-over'; break;
-            }
-            const sourceLeft = (left / width) * candidate.canvas.width;
-            const sourceTop = (top / height) * candidate.canvas.height;
-            const sourceWidth = (dirtyWidth / width) * candidate.canvas.width;
-            const sourceHeight = (dirtyHeight / height) * candidate.canvas.height;
-            cctx.drawImage(candidate.canvas, sourceLeft, sourceTop, sourceWidth, sourceHeight, left, top, dirtyWidth, dirtyHeight);
-            cctx.restore();
-          }
-          cctx.restore();
-        }
-      }
-    } else if (compositeCanvas) {
-      // Large-area tools keep the full-composite path; they are infrequent and
-      // may change pixels outside a brush-sized region.
-      const cctx = compositeCanvas.getContext('2d');
-      if (cctx) {
-        cctx.save();
-        cctx.fillStyle = '#2b2b2b';
-        cctx.fillRect(0, 0, compositeCanvas.width, compositeCanvas.height);
-        for (const candidate of layers) {
-          if (!candidate.visible || candidate.isGroup) continue;
-          if (candidate.groupId) {
-            const parent = layers.find(item => item.id === candidate.groupId);
-            if (parent && !parent.visible) continue;
-          }
-          const pbr = candidate.pbrSettings || ({} as any);
-          const colorOn = pbr.colorOn ?? !['height', 'normal', 'emission', 'roughness'].includes(candidate.channel);
-          const influence = Math.max(0, Math.min(1, pbr.colorInfluence ?? 1));
-          if (!colorOn || influence <= 0) continue;
-          cctx.save();
-          cctx.globalAlpha = (candidate.opacity / 100) * influence;
-          cctx.globalCompositeOperation = candidate.blendMode === 'multiply' ? 'multiply'
-            : candidate.blendMode === 'screen' ? 'screen'
-            : candidate.blendMode === 'overlay' ? 'overlay'
-            : candidate.blendMode === 'darken' ? 'darken'
-            : candidate.blendMode === 'lighten' ? 'lighten'
-            : candidate.blendMode === 'hard_light' ? 'hard-light'
-            : candidate.blendMode === 'soft_light' ? 'soft-light'
-            : candidate.blendMode === 'difference' ? 'difference'
-            : 'source-over';
-          cctx.drawImage(candidate.canvas, 0, 0);
-          cctx.restore();
-        }
-        cctx.restore();
-      }
+      const radius = Math.max(4, brush.size * 3 + 4);
+      const width = compositeCanvas.width;
+      const height = compositeCanvas.height;
+      const trailPoints = [previousPaintPoint, ...previousMirrorPaintPoints, ...changedPoints];
+      dirtyRect = {
+        left: Math.max(0, Math.floor(Math.min(...trailPoints.map(point => point.x)) - radius)),
+        top: Math.max(0, Math.floor(Math.min(...trailPoints.map(point => point.y)) - radius)),
+        right: Math.min(width, Math.ceil(Math.max(...trailPoints.map(point => point.x)) + radius)),
+        bottom: Math.min(height, Math.ceil(Math.max(...trailPoints.map(point => point.y)) + radius)),
+      };
     }
-    if (dynamicTextureRef.current) {
-      dynamicTextureRef.current.generateMipmaps = false;
-      dynamicTextureRef.current.minFilter = THREE.LinearFilter;
-      dynamicTextureRef.current.needsUpdate = true;
+    if (deferCompositeRef.current) {
+      const current = strokeDirtyRef.current;
+      strokeDirtyRef.current = !current || !dirtyRect ? dirtyRect : {
+        left: Math.min(current.left, dirtyRect.left),
+        top: Math.min(current.top, dirtyRect.top),
+        right: Math.max(current.right, dirtyRect.right),
+        bottom: Math.max(current.bottom, dirtyRect.bottom),
+      };
+      return;
     }
-    needsRenderRef.current = true;
+    restackColourComposite(dirtyRect);
   };
 
   const flushPendingPaintEvents = () => {
     const events = pendingPaintEventsRef.current;
     pendingPaintEventsRef.current = [];
     if (events.length === 0) return;
+    deferCompositeRef.current = true;
+    try {
 
     const coalesced: PointerEvent[] = [];
     for (const event of events) {
@@ -2243,12 +2235,23 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         const lastDab = brushEngine.getLastDabPos();
         const jumped = lastDab != null &&
           Math.hypot(stabilized.x - lastDab.x, stabilized.y - lastDab.y) > brush.size * 4;
-        if (!jumped) {
+        if (jumped) {
+          resetPaintPaths(stabilized.x, stabilized.y);
+          lastUVIslandIdRef.current = uvIslandId;
           executePaintTool(targetLayer, stabilized.x, stabilized.y, event.pressure || 1.0);
           drawStabilizerTether(synth, stabilized, targetLayer);
+          continue;
         }
+        executePaintTool(targetLayer, stabilized.x, stabilized.y, event.pressure || 1.0);
+        drawStabilizerTether(synth, stabilized, targetLayer);
       }
       lastSurfacePointerRef.current = { x: event.clientX, y: event.clientY };
+    }
+    } finally {
+      deferCompositeRef.current = false;
+      const dirty = strokeDirtyRef.current;
+      strokeDirtyRef.current = null;
+      if (dirty) restackColourComposite(dirty);
     }
   };
 
