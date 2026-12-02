@@ -878,7 +878,7 @@ export const Viewport2D: React.FC<Viewport2DProps> = ({
     const ctx = activeLayer.ctx;
 
     if (activeTool === 'brush') {
-      brushEngine.paintDabs(ctx, x, y, brush, pressure, false);
+      brushEngine.paintDabs(ctx, x, y, brush, pressure, false, 'primary', activeLayer.layerRole === 'matcap');
     } else if (activeTool === 'eraser') {
       brushEngine.paintDabs(ctx, x, y, brush, pressure, true);
     } else if (activeTool === 'blur') {

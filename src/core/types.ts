@@ -100,6 +100,8 @@ export interface BaseLayerSettings {
   colorAOpacity: number;
   colorBOpacity: number;
   layerOpacity: number;
+  /** World-space checker cell frequency. Curvature does not override this. */
+  tileScale: number;
 }
 
 export interface Layer {
@@ -161,6 +163,8 @@ export interface PreferencesState {
   gizmoLabelFontSize: number;
   /** Hide floating filter/settings dialogs when they lose focus. */
   autoHideFloatingDialogs: boolean;
+  /** 3D selection overlay only. Does not change stored mask colours or the 2D veil. */
+  selectionFeedback?: 'lighten' | 'darken';
 }
 
 export interface BloomSettings {
@@ -278,6 +282,13 @@ export interface UndoSnapshot {
   layerData: {
     id: string;
     imageData: ImageData;
+    name?: string;
+    channel?: Layer['channel'];
+    layerRole?: Layer['layerRole'];
+    isTextureFill?: boolean;
+    textureFillConfig?: TextureFillConfig;
+    maskTargetLayerId?: string;
+    pbrSettings?: LayerPBRSettings;
   }[];
 }
 

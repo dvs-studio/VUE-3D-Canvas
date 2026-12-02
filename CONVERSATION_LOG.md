@@ -764,3 +764,22 @@ There was no uncommitted tree to push. The last painter stop was already on `mai
 Still open after this entry: Base Layer checker scale, accordion N-panel, combo-view drag handle, Rasterize, Displacement/Normal submenu, Matcap gallery cookie, 3D selection shade, mask rules, Pattern Craft paint limit, triplanar A/B mix, gallery thumbnail repair, then a real `host:sync`.
 
 
+## 2026-12-02 — Grok-Partial — id `LOG-2026-12-02-GROK-PARTIAL`
+
+Partial source only. Not a host sync. The workflow started by this push is not proof.
+
+Landed in source, not in `self-host/public/`:
+
+- Base Layer `tileScale` default 2, dialog slider, save with the two colours, shader uniform `vueBaseTileScale`. Curvature no longer changes the cell size. Marker string for the later bundle: `vue3d-base-tile-scale-v4`.
+- Matcap brush and pen write coverage only and keep the cookie RGB. Eraser is unchanged.
+- Displacement conversion writes greyscale pixels. The menu is still two commands.
+- Pattern Craft leaves pixels with alpha of 2 or less untouched.
+- An empty triplanar mixer copies the paint instead of replacing it. A mix value of 0 does not bring in texture B.
+- Undo snapshots now restore layer name, channel, role, fill config, mask target, and PBR settings.
+- A selection that has a mask canvas is shaded on the 3D model. Lighten or darken is a preference and does not edit the stored mask.
+
+Not done: accordion N-panel, split drag handle, Rasterize command, Displacement/Normal submenu, mask Normal/Mix rules, gallery thumbnail repair, `Texture integration.zip` (supplied in chat, not imported), `npm run host:sync`.
+
+Resume from the top of `AGENTS.md` (`CONTINUE FROM HERE — 2026-12-02`).
+
+**Session end timestamp:** 2026-12-02 08:45 WAT. Resume from this entry.

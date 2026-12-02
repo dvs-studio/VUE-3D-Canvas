@@ -51,7 +51,18 @@ export class LayerConversions {
    * Converts the painted pixels to a standalone grayscale displacement source.
    */
   public static convertToDisplacementMap(layer: Layer): void {
-    // Keep source pixels intact; the height channel is derived from luminance at bake time.
+    const ctx = layer.ctx;
+    const w = layer.canvas.width;
+    const h = layer.canvas.height;
+    const image = ctx.getImageData(0, 0, w, h);
+    const px = image.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const grey = Math.round(0.299 * px[i] + 0.587 * px[i + 1] + 0.114 * px[i + 2]);
+      px[i] = grey;
+      px[i + 1] = grey;
+      px[i + 2] = grey;
+    }
+    ctx.putImageData(image, 0, 0);
     layer.channel = 'height';
     const previous = layer.pbrSettings;
     layer.pbrSettings = {

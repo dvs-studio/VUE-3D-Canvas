@@ -1,5 +1,42 @@
 # AGENTS.md - VUE 3D Canvas Developer Handover
 
+## CONTINUE FROM HERE — 2026-12-02 — Grok-Partial — `LOG-2026-12-02-GROK-PARTIAL`
+
+**Stop is incomplete. `npm run host:sync` was not run. Do not quote the workflow this push starts, and do not quote November runs, as proof of this pass.**
+
+This block wins over the 2026-11-30 `CONTINUE FROM HERE` and older PIN text. Items 1 and 2 stay landed. Do not redo them.
+
+**Source landed in this partial pass (not in `self-host/public/`):**
+
+- Base Layer `tileScale` (default 2). Slider in the Base Layer dialog. Save stores it with `colorA` and `colorB`. Close does not persist. Reset restores scale 2 with `#9c9c9c`. Checker frequency is `vueBaseTileScale`. Curvature no longer overrides it. Cache key is `vue-world-space-base-checker-tilescale-v4`. Bundle marker string, once synced: `vue3d-base-tile-scale-v4`.
+- Matcap brush and pen dabs write coverage only. RGB of the cookie is kept. Eraser stays `destination-out`. The dab rect is the only `getImageData`. Not a full canvas read.
+- Displacement conversion writes real greyscale pixels, then sets the height channel. The menu is still two separate commands. Normal stays tangent-space.
+- Pattern Craft does not invent colour where alpha is 2 or less. Empty layers still become a black-and-white pattern.
+- Triplanar fill with no real texture, tint, or blank factor copies the existing paint and returns. `mixingValue <= 0` does not blend in texture B. A zero mix alpha keeps the original pixel.
+- Undo snapshots store name, channel, layer role, texture-fill config, mask target, and PBR settings, and restore them. Pixel-only older snapshots are left alone.
+- 3D selection with a `maskCanvas` is mixed onto the model. Preference `selectionFeedback` is `lighten` or `darken` and does not change stored mask colours or the 2D veil.
+
+**Still to do, in this order:**
+
+1. Accordion N-panel (Display, Unwrap, Channels, Sculpt, Mirror, zoom/overlay) in both UV layouts. Remove the top-right zoom cluster and the duplicate Smart UV modal in `Viewport2D.tsx`. Pen path menu stays.
+2. Combo-view pointer and touch drag handle. `App.tsx` split is still hard `w-1/2`. Widths must not collapse a view to zero. Persist is not required.
+3. Right-click Rasterize on every special type, including Matcap and Material Fill. Bake to a colour paint layer. Material Fill bakes its projection. Tear or Mask bakes the pixels that are actually visible. Matcap rasterize summarises strong colours toward weaker ones, then adds 20% of the colour across the middle line. Undo must restore the original layer (metadata restore is now in the snapshot; the Rasterize command itself is not written).
+4. One Displacement/Normal submenu. Do not redo the greyscale conversion.
+5. Mask rules that are still open: Normal affects only the linked layer beside it. Mix uses only the layer directly above and the layer directly below. New masks already start blank. Do not redesign the 2D UV veil.
+6. Gallery cards rebuild from the original blob when the thumbnail is missing or the object URL was revoked. One store: `src/tools/assetGallery.ts`. No fake images.
+7. Import `Texture integration.zip` only from the copy Victory supplies in chat (six JPEGs: autumn leaf veins, brown animal fur, lush lawn grass, rusty metal, dark walnut, weathered wood). It was attached on 2026-12-02 and was **not** imported in this partial push. Do not commit fake stand-ins.
+8. Then `npm run host:sync`, push, wait for a **new** run, pull `main`, and confirm `chore(self-host): sync generated painter output`. Quote the new run number, the new `index-*.js` name, and `vue3d-base-tile-scale-v4`. Append `CONVERSATION_LOG.md` only.
+
+### Do not touch
+
+- `crates/vue3d_core`
+- Any ZIP already in the repo, including `Suzanne.zip` and the safety ZIPs
+- `src/assets/Suzanne.obj` and `src/assets/Suzanne.head-eyes.obj`
+- PR #2 — do not merge
+- F7 Logo fabric, HOLD-SEL marching ants, feather blink, cyan cage, the 2D 65% veil, dedicated UV desk, NURBS, LTM
+- Fake gallery images. Do not create a second gallery database
+- Victory tests. Do not run a visual test pass unless he asks
+
 ## CONTINUE FROM HERE — 2026-11-30 — Grok-VUEEDGE — `LOG-2026-11-30-GROK-VUEEDGE-PASS`
 
 **Stop is incomplete. The self-host bundle does not contain this pass yet. Do not quote workflow runs from November 25 or the 2026-11-28 handoff push.**

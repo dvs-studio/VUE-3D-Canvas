@@ -33,6 +33,8 @@ export class BrushEngine {
   // Each symmetry path owns independent spacing/shape/smudge state. Sharing
   // lastDabPos between the primary and mirrored paths creates long bridge strokes.
   private strokeStates = new Map<string, BrushStrokeState>();
+  /** Matcap strokes write coverage only and must not recolour the cookie. */
+  private coverageOnly = false;
 
   // Clone stamp source point
   public cloneSourcePoint: { x: number; y: number } | null = null;
@@ -156,8 +158,10 @@ export class BrushEngine {
     brush: BrushPreset,
     pressure = 1.0,
     isEraser = false,
-    strokeKey = 'primary'
+    strokeKey = 'primary',
+    coverageOnly = false,
   ) {
+    this.coverageOnly = coverageOnly && !isEraser;
     const state = this.getStrokeState(strokeKey);
     const strokeType: BrushStrokeType = brush.strokeType || 'space';
 
@@ -304,6 +308,18 @@ export class BrushEngine {
     pressure = 1.0
   ) {
     const radius = size / 2;
+    const canvas = ctx.canvas;
+    let coverageSnapshot: ImageData | null = null;
+    let snapX = 0;
+    let snapY = 0;
+    if (this.coverageOnly && !isEraser) {
+      const pad = Math.ceil(radius) + 2;
+      snapX = Math.max(0, Math.floor(x - pad));
+      snapY = Math.max(0, Math.floor(y - pad));
+      const snapW = Math.min(canvas.width, Math.ceil(x + pad)) - snapX;
+      const snapH = Math.min(canvas.height, Math.ceil(y + pad)) - snapY;
+      if (snapW > 0 && snapH > 0) coverageSnapshot = ctx.getImageData(snapX, snapY, snapW, snapH);
+    }
     ctx.save();
     ctx.translate(x, y);
     if (rotationAngle !== 0) ctx.rotate(rotationAngle);
@@ -377,6 +393,18 @@ export class BrushEngine {
     }
 
     ctx.restore();
+    if (coverageSnapshot) {
+      const after = ctx.getImageData(snapX, snapY, coverageSnapshot.width, coverageSnapshot.height);
+      const src = coverageSnapshot.data;
+      const dst = after.data;
+      for (let i = 0; i < dst.length; i += 4) {
+        dst[i] = src[i];
+        dst[i + 1] = src[i + 1];
+        dst[i + 2] = src[i + 2];
+        dst[i + 3] = Math.max(src[i + 3], dst[i + 3]);
+      }
+      ctx.putImageData(after, snapX, snapY);
+    }
   }
 
   /**

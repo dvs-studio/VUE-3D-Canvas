@@ -633,6 +633,8 @@ export async function transformTexturePixels(source:ImageData,cfg:TextureFilterC
      if(!hasPaint){
        const channel=Math.round(value*255);
        dst[i]=channel;dst[i+1]=channel;dst[i+2]=channel;dst[i+3]=255;
+     }else if(data[i+3]<=2){
+       dst[i]=data[i];dst[i+1]=data[i+1];dst[i+2]=data[i+2];dst[i+3]=data[i+3];
      }else{
        const multiplier=1-strength+value*strength*1.35;
        dst[i]=clamp(data[i]*multiplier,0,255);

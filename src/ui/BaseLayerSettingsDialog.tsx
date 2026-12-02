@@ -17,6 +17,7 @@ export const DEFAULT_BASE_LAYER_SETTINGS: BaseLayerSettings = {
   colorAOpacity: 100,
   colorBOpacity: 100,
   layerOpacity: 100,
+  tileScale: 2,
 };
 
 export const BaseLayerSettingsDialog: React.FC<BaseLayerSettingsDialogProps> = ({
@@ -44,7 +45,7 @@ export const BaseLayerSettingsDialog: React.FC<BaseLayerSettingsDialogProps> = (
         <header className="flex items-center justify-between px-3 py-2 bg-[#222] border-b border-[#484848]">
           <div>
             <div className="text-xs font-bold uppercase tracking-wide text-[#eee]">Base Layer Properties</div>
-            <div className="text-[10px] text-[#999] mt-0.5">World-space procedural checker background</div>
+            <div className="text-[10px] text-[#999] mt-0.5" data-vue-pass="vue3d-base-tile-scale-v4">World-space procedural checker background</div>
           </div>
           <button type="button" onClick={onClose} aria-label="Close" className="p-1 text-[#aaa] hover:text-white"><X className="w-4 h-4" /></button>
         </header>
@@ -52,6 +53,14 @@ export const BaseLayerSettingsDialog: React.FC<BaseLayerSettingsDialogProps> = (
           <p className="text-[11px] text-[#999]">The checker is generated in world space and sits behind painted colour. Each colour has independent opacity; these opacity values are session-only.</p>
           {colourControl('Checker colour A', 'colorA', 'colorAOpacity')}
           {colourControl('Checker colour B', 'colorB', 'colorBOpacity')}
+          <section className="p-3 rounded border border-[#484848] bg-[#242424] space-y-2">
+            <div className="flex items-center justify-between gap-3">
+              <label className="text-xs font-semibold text-[#ddd]" htmlFor="base-tile-scale">Checker scale</label>
+              <span className="w-10 text-right text-[11px] font-mono text-[#ddd]">{settings.tileScale ?? 2}</span>
+            </div>
+            <input id="base-tile-scale" aria-label="Checker scale" type="range" min="0.5" max="12" step="0.1" value={settings.tileScale ?? 2} onChange={e => onChange({ tileScale: Number(e.target.value) })} className="w-full accent-[#3d7fb8]" />
+            <p className="text-[10px] text-[#888]">Cell size comes from this slider. Curvature does not change it.</p>
+          </section>
           <div className="p-2 rounded border border-[#484848] bg-[#242424] flex items-center justify-between">
             <span className="text-[11px] text-[#aaa]">Overall Base Layer opacity</span>
             <span className="font-mono text-[#ddd]">{settings.layerOpacity}%</span>

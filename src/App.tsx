@@ -175,6 +175,7 @@ export default function App() {
       gizmoLabelMargin: 31,
       gizmoLabelFontSize: 8,
       autoHideFloatingDialogs: true,
+      selectionFeedback: 'lighten',
     };
     try {
       const saved = localStorage.getItem('vue3d_preferences');
@@ -369,7 +370,7 @@ export default function App() {
   };
   const saveBaseLayerSettings = () => {
     try {
-      localStorage.setItem('vue3d_base_layer_colours', JSON.stringify({ colorA: baseLayerSettings.colorA, colorB: baseLayerSettings.colorB }));
+      localStorage.setItem('vue3d_base_layer_colours', JSON.stringify({ colorA: baseLayerSettings.colorA, colorB: baseLayerSettings.colorB, tileScale: baseLayerSettings.tileScale ?? 2 }));
     } catch (error) { console.warn('Base layer colour preferences could not be saved:', error); }
     setIsBaseLayerSettingsOpen(false);
   };
@@ -2301,6 +2302,8 @@ export default function App() {
                 customRefreshRate={preferences.customRefreshRate}
                 navSensitivity={preferences.navSensitivity}
                 viewSnapTrigger={viewSnapTrigger}
+                selectionFeedback={preferences.selectionFeedback || 'lighten'}
+                onToggleSelectionFeedback={() => handleUpdatePreferences({ selectionFeedback: (preferences.selectionFeedback || 'lighten') === 'darken' ? 'lighten' : 'darken' })}
               />
             </div>
           )}

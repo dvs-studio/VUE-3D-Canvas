@@ -104,6 +104,8 @@ interface Viewport3DProps {
   refreshRateMode?: 'on_demand' | '30' | '60' | '120' | 'custom' | 'uncapped';
   customRefreshRate?: number;
   viewSnapTrigger?: { view: 'front' | 'back' | 'right' | 'left' | 'top' | 'bottom'; timestamp: number } | null;
+  selectionFeedback?: 'lighten' | 'darken';
+  onToggleSelectionFeedback?: () => void;
 }
 
 function createMatcapPresetTexture(preset: string): THREE.CanvasTexture {
@@ -179,6 +181,8 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   refreshRateMode = 'on_demand',
   customRefreshRate = 60,
   viewSnapTrigger = null,
+  selectionFeedback = 'lighten',
+  onToggleSelectionFeedback,
 }) => {
   const [internalViewLayout, setInternalViewLayout] = useState<'perspective' | 'quad'>('perspective');
   const viewLayout = controlledViewLayout || internalViewLayout;
@@ -221,6 +225,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   const activeSelectedVerts = selectedVertices !== undefined ? selectedVertices : internalSelectedVerts;
   const dynamicTextureRef = useRef<THREE.CanvasTexture | null>(null);
   const matcapTextureRef = useRef<THREE.Texture | null>(null);
+  const selectionOverlayTexRef = useRef<THREE.Texture | null>(null);
   const compositeCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Multi-Touch tracking for Android / WASM touch navigation
@@ -1174,6 +1179,16 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         texture.colorSpace = THREE.SRGBColorSpace; matcapTextureRef.current = texture;
       } else matcapTextureRef.current = createMatcapPresetTexture(pbr.matcapPreset || 'chrome');
     }
+    if (selectionOverlayTexRef.current) { selectionOverlayTexRef.current.dispose(); selectionOverlayTexRef.current = null; }
+    if (selectionMask?.active && selectionMask.maskCanvas) {
+      const selectionTexture = new THREE.CanvasTexture(selectionMask.maskCanvas);
+      selectionTexture.needsUpdate = true;
+      selectionOverlayTexRef.current = selectionTexture;
+    } else {
+      const blank = document.createElement('canvas');
+      blank.width = blank.height = 2;
+      selectionOverlayTexRef.current = new THREE.CanvasTexture(blank);
+    }
     if (baseMaterial instanceof THREE.MeshStandardMaterial) {
       const colourA = new THREE.Color(baseLayerSettings.colorA || '#9c9c9c');
       const colourB = new THREE.Color(baseLayerSettings.colorB || '#9c9c9c');
@@ -1183,8 +1198,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         shader.uniforms.vueBaseOpacityA = { value: Math.max(0, Math.min(1, baseLayerSettings.colorAOpacity / 100)) };
         shader.uniforms.vueBaseOpacityB = { value: Math.max(0, Math.min(1, baseLayerSettings.colorBOpacity / 100)) };
         shader.uniforms.vueBaseLayerOpacity = { value: Math.max(0, Math.min(1, baseLayerSettings.layerOpacity / 100)) };
+        shader.uniforms.vueBaseTileScale = { value: Math.max(0.25, baseLayerSettings.tileScale ?? 2) };
         shader.uniforms.vueMatcapMap = { value: matcapTextureRef.current };
         shader.uniforms.vueMatcapIntensity = { value: matcapIntensity };
+        shader.uniforms.vueSelectionMap = { value: selectionOverlayTexRef.current };
+        shader.uniforms.vueSelectionActive = { value: selectionMask?.active && selectionMask.maskCanvas ? 1 : 0 };
+        shader.uniforms.vueSelectionLighten = { value: selectionFeedback === 'darken' ? 0 : 1 };
         shader.vertexShader = shader.vertexShader.replace(
           '#include <common>',
           '#include <common>\nvarying vec3 vVueMatcapNormal;\nvarying vec3 vVueWorldPosition;\nvarying vec3 vVueWorldNormal;'
@@ -1195,7 +1214,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         );
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <common>',
-          '#include <common>\nvarying vec3 vVueWorldPosition;\nvarying vec3 vVueWorldNormal;\nvarying vec3 vVueMatcapNormal;\nuniform sampler2D vueMatcapMap;\nuniform float vueMatcapIntensity;\nuniform vec3 vueBaseColourA;\nuniform vec3 vueBaseColourB;\nuniform float vueBaseOpacityA;\nuniform float vueBaseOpacityB;\nuniform float vueBaseLayerOpacity;'
+          '#include <common>\nvarying vec3 vVueWorldPosition;\nvarying vec3 vVueWorldNormal;\nvarying vec3 vVueMatcapNormal;\nuniform sampler2D vueMatcapMap;\nuniform float vueMatcapIntensity;\nuniform vec3 vueBaseColourA;\nuniform vec3 vueBaseColourB;\nuniform float vueBaseOpacityA;\nuniform float vueBaseOpacityB;\nuniform float vueBaseLayerOpacity;\nuniform float vueBaseTileScale;\nuniform sampler2D vueSelectionMap;\nuniform float vueSelectionActive;\nuniform float vueSelectionLighten;'
         );
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <map_fragment>',
@@ -1205,18 +1224,17 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
             vec2 vueCheckerCoordinates = vueAbsWorldNormal.x >= vueAbsWorldNormal.y && vueAbsWorldNormal.x >= vueAbsWorldNormal.z
               ? vVueWorldPosition.yz
               : (vueAbsWorldNormal.y >= vueAbsWorldNormal.z ? vVueWorldPosition.xz : vVueWorldPosition.xy);
-            // Increase checker frequency on tightly curved details (e.g. fingers),
-            // keeping broad, flatter surfaces on the original larger tile scale.
-            vec3 vueN = normalize(vVueWorldNormal);
-            float vueNormalRate = length(dFdx(vueN)) / max(length(dFdx(vVueWorldPosition)), 0.0001)
-              + length(dFdy(vueN)) / max(length(dFdy(vVueWorldPosition)), 0.0001);
-            float vueCurvature = smoothstep(0.15, 1.8, vueNormalRate);
-            float vueTileScale = mix(2.0, 4.0, vueCurvature);
+            float vueTileScale = max(vueBaseTileScale, 0.25);
             float vueCheckerIndex = mod(floor(vueCheckerCoordinates.x * vueTileScale) + floor(vueCheckerCoordinates.y * vueTileScale), 2.0);
             vec3 vueCheckerColour = mix(vueBaseColourA, vueBaseColourB, vueCheckerIndex);
             float vueCheckerOpacity = mix(vueBaseOpacityA, vueBaseOpacityB, vueCheckerIndex) * vueBaseLayerOpacity;
             vec3 vueBackgroundColour = mix(vec3(0.1569), vueCheckerColour, vueCheckerOpacity);
             diffuseColor.rgb = mix(vueBackgroundColour, vuePaintSample.rgb, vuePaintSample.a);
+            if (vueSelectionActive > 0.5) {
+              float vueSelectionCoverage = texture2D(vueSelectionMap, vMapUv).a;
+              vec3 vueSelectionFeedback = vueSelectionLighten > 0.5 ? vec3(1.0) : vec3(0.0);
+              diffuseColor.rgb = mix(diffuseColor.rgb, vueSelectionFeedback, vueSelectionCoverage * 0.38);
+            }
             if (vueMatcapIntensity > 0.001) {
               vec3 vueMatcapN = normalize(vVueMatcapNormal);
               vec2 vueMatcapUv = vueMatcapN.xy * 0.5 + 0.5;
@@ -1226,7 +1244,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           #endif`
         );
       };
-      baseMaterial.customProgramCacheKey = () => 'vue-world-space-base-checker-curvature-matcap-v3';
+      baseMaterial.customProgramCacheKey = () => 'vue-world-space-base-checker-tilescale-v4';
       baseMaterial.needsUpdate = true;
     }
 
@@ -1234,7 +1252,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     // the geometry normal buffers are handled by the dedicated mode effect.
     const effMode: SurfaceShadingType = surfaceMode === 'hard' ? 'flat' : surfaceMode;
     SurfaceShadingEngine.syncMaterialFlatShading(mesh.material, effMode);
-  }, [shadingMode, materialProps, layers, baseLayerSettings]);
+  }, [shadingMode, materialProps, layers, baseLayerSettings, selectionMask, selectionFeedback]);
 
   // Mesh Parts Inventory visibility: all part changes update the same geometry
   // index used by both rendering and raycasting, so hidden parts cannot receive paint.
@@ -2029,11 +2047,11 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       ctx.save();
       if (uvIslandPathRef.current) ctx.clip(uvIslandPathRef.current);
       if (activeTool === 'brush') {
-        brushEngine.paintDabs(ctx, dx, dy, brush, pressure, false, strokeKey);
+        brushEngine.paintDabs(ctx, dx, dy, brush, pressure, false, strokeKey, layer.layerRole === 'matcap');
       } else if (activeTool === 'eraser') {
         brushEngine.paintDabs(ctx, dx, dy, brush, pressure, true, strokeKey);
       } else if (activeTool === 'pen') {
-        brushEngine.paintDabs(ctx, dx, dy, { ...brush, hardness: 100, size: Math.max(2, brush.size * 0.4) }, pressure, false, strokeKey);
+        brushEngine.paintDabs(ctx, dx, dy, { ...brush, hardness: 100, size: Math.max(2, brush.size * 0.4) }, pressure, false, strokeKey, layer.layerRole === 'matcap');
       } else if (activeTool === 'blur') {
         brushEngine.applyBlurAt(ctx, dx, dy, brush);
       } else if (activeTool === 'clone') {
@@ -2648,10 +2666,13 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         {selectionMask && selectionMask.active && (
           <div className="bg-[#141824]/90 text-[#89b4fa] font-mono text-[10px] px-2 py-1 rounded border border-[#3d7fb8] shadow-md flex items-center gap-1.5">
             <span className="w-1.5 h-1.5 rounded-full bg-[#a6e3a1] animate-pulse" />
-            <span className="font-bold text-[#eee]">Selection Mask:</span>
-            <span className="text-[#a6e3a1]">Shaded Light (Editable)</span>
-            <span className="text-[#666]">|</span>
-            <span className="text-[#aaa]">Shaded Dark (Protected)</span>
+            <span className="font-bold text-[#eee]">Selection on model:</span>
+            <span className="text-[#a6e3a1]">{selectionFeedback === 'darken' ? 'Darkened' : 'Lightened'}</span>
+            {onToggleSelectionFeedback && (
+              <button type="button" onClick={onToggleSelectionFeedback} className="ml-1 rounded border border-[#3d7fb8] px-1.5 py-0.5 text-[#ddd] hover:bg-[#24344a]">
+                {selectionFeedback === 'darken' ? 'Use light' : 'Use dark'}
+              </button>
+            )}
           </div>
         )}
       </div>

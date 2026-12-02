@@ -378,13 +378,13 @@ export class FillSuite {
     const outImgData = ctx.createImageData(w, h);
     const data = outImgData.data;
 
-    // Default to at least 2 textures
-    const textureList: TriplanarTextureItem[] = (config.textures && config.textures.length > 0)
-      ? config.textures
-      : [
-          { id: 'sand_fine', name: 'Desert Dune Sand', scale: 1.0 },
-          { id: 'sand_coarse', name: 'Coarse Grit Sand', scale: 1.0 },
-        ];
+    const provided = (config.textures || []).filter(item => item.dataUrl || item.tintColor || item.isTransparentBlank);
+    if (provided.length === 0) {
+      data.set(origData);
+      ctx.putImageData(outImgData, 0, 0);
+      return;
+    }
+    const textureList: TriplanarTextureItem[] = provided;
 
     const buffers = await Promise.all(textureList.map(async item => ({
       item,
@@ -520,7 +520,7 @@ export class FillSuite {
 
         if (sampledTextureColors.length === 2) {
           // 2 textures: smooth blend driven by mixingValue and rawMix
-          const mixFactor = this.smoothstep(
+          const mixFactor = mixingValue <= 0 ? 0 : this.smoothstep(
             Math.max(0, mixingValue - 0.35 * (bleed + 0.1)),
             Math.min(1, mixingValue + 0.35 * (bleed + 0.1)),
             rawMix
@@ -595,6 +595,13 @@ export class FillSuite {
 
         // Blend triplanar fill onto existing pixel data based on opacity and mask
         const effAlpha = (opacity / 100) * (finalA / 255) * maskMultiplier;
+        if (effAlpha <= 0.001) {
+          data[idx] = origData[idx];
+          data[idx + 1] = origData[idx + 1];
+          data[idx + 2] = origData[idx + 2];
+          data[idx + 3] = origData[idx + 3];
+          continue;
+        }
         data[idx] = Math.round(finalR * effAlpha + origData[idx] * (1 - effAlpha));
         data[idx + 1] = Math.round(finalG * effAlpha + origData[idx + 1] * (1 - effAlpha));
         data[idx + 2] = Math.round(finalB * effAlpha + origData[idx + 2] * (1 - effAlpha));

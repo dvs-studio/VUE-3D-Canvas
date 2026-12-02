@@ -94,6 +94,13 @@ export class UndoRingBuffer {
       return {
         id: layer.id,
         imageData: copyData,
+        name: layer.name,
+        channel: layer.channel,
+        layerRole: layer.layerRole,
+        isTextureFill: layer.isTextureFill,
+        textureFillConfig: layer.textureFillConfig,
+        maskTargetLayerId: layer.maskTargetLayerId,
+        pbrSettings: layer.pbrSettings ? { ...layer.pbrSettings, bumpRamp: layer.pbrSettings.bumpRamp?.map(stop => ({ ...stop })) } : undefined,
       };
     });
 
@@ -170,6 +177,13 @@ export class UndoRingBuffer {
       const targetLayer = layers.find(l => l.id === sd.id);
       if (targetLayer) {
         targetLayer.ctx.putImageData(sd.imageData, 0, 0);
+        if (sd.name !== undefined) targetLayer.name = sd.name;
+        if (sd.channel !== undefined) targetLayer.channel = sd.channel;
+        if ('layerRole' in sd) targetLayer.layerRole = sd.layerRole;
+        if ('isTextureFill' in sd) targetLayer.isTextureFill = sd.isTextureFill;
+        if ('textureFillConfig' in sd) targetLayer.textureFillConfig = sd.textureFillConfig;
+        if ('maskTargetLayerId' in sd) targetLayer.maskTargetLayerId = sd.maskTargetLayerId;
+        if ('pbrSettings' in sd) targetLayer.pbrSettings = sd.pbrSettings ? { ...sd.pbrSettings } : undefined;
       }
     });
   }
