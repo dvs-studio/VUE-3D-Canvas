@@ -822,7 +822,7 @@ This is a reconciliation/build record, not a claim that the remaining product ba
 - Added agent instructions to inspect and use relevant Grok workspace skills and references under `.Grok/` when applicable, while preserving the Grok workspace and excluding its unrelated App Builder application/package from VUE.
 - Converted `src/ui/UVNPanel.tsx` from mutually exclusive tabs to independently expandable Display, Unwrap, Channels, Sculpt and Mirror accordion sections.
 - Moved UV canvas zoom in/out/reset/fit into the Display section. Removed the duplicate floating zoom cluster and duplicate Smart UV modal/handler from `src/renderer/Viewport2D.tsx`; kept Touch Nav available as a separate control.
-- Source commits: `7e951034`, `7c8d4585`, `97569ffd`, `37b56070`, `1d0913d7`, `feefb56b`, `12064edd`.
+- Source commits: `7e951034`, `7c8d4585`, `97569ffd`, `37b56070`, `1d0913d7`, `feefb56b`, `12064edd`, `d6f4a9a7`.
 - **Validation boundary:** source edits are on `main`; a fresh TypeScript/lint/build/package run and manual desktop/tablet acceptance have not yet been confirmed. Do not call this task fully verified until those checks pass.
 - **Next:** run fresh diagnostics/build; test both combined and separate UV layouts; then implement the split-view drag handle. Remaining backlog: Rasterize special layers with undo, unified Displacement/Normal command, and adjacent-layer Mask Normal/Mix rules.
 
