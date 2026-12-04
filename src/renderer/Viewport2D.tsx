@@ -12,7 +12,6 @@ import {
   BrushPreset, 
   Layer, 
   SelectionMask, 
-  VectorPath,
   PatternStampConfig 
 } from '../core/types';
 import { BrushEngine } from '../tools/brushEngine';
