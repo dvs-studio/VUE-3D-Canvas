@@ -2175,7 +2175,7 @@ export default function App() {
       };
       for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         const pixel = y * width + x, i = pixel * 4;
-        const red = pixels[i], green = pixels[i + 1], alpha = pixels[i + 3] / 255;
+        const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2], alpha = pixels[i + 3] / 255;
         const greenStack = green > 80 && green > red * 1.25 && green > blue * 1.25;
         let coverage = (red / 255) * alpha;
         if (red > 180 && !greenStack) {
