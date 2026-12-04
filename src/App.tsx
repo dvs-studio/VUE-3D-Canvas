@@ -2833,9 +2833,6 @@ export default function App() {
                             onUpdateMaskMode={handleUpdateMaskMode}
                             maskEditLayerId={maskEditLayerId}
                       maskDiagnosticLayerId={maskDiagnosticLayerId}
-                      onToggleMaskEdit={handleToggleMaskEdit}
-                      onToggleMaskDiagnostic={handleToggleMaskDiagnostic}
-                      onUpdateMaskMode={handleUpdateMaskMode}
                       onDeleteLayer={handleDeleteLayer}
                             onDuplicateLayer={handleDuplicateLayer}
                             onToggleVisibility={handleToggleVisibility}
@@ -2858,7 +2855,6 @@ export default function App() {
                             onImportTexture={() => textureFileInputRef.current?.click()}
                             onBakeTextureFill={handleBakeTextureFill}
                       onRasterizeLayer={handleRasterizeLayer}
-                            onRasterizeLayer={handleRasterizeLayer}
                             onOpenLayerSettings={(id) => {
                               setLayerSettingsTargetId(id);
                               setIsLayerSettingsOpen(true);
@@ -3052,7 +3048,6 @@ export default function App() {
                       onImportTexture={() => textureFileInputRef.current?.click()}
                       onBakeTextureFill={handleBakeTextureFill}
                       onRasterizeLayer={handleRasterizeLayer}
-                            onRasterizeLayer={handleRasterizeLayer}
                       onOpenLayerSettings={(id) => {
                         setLayerSettingsTargetId(id);
                         setIsLayerSettingsOpen(true);
