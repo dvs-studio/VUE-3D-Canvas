@@ -2580,7 +2580,7 @@ export default function App() {
           {(viewMode === '3d' || viewMode === 'split') && (
             <div
               className="relative h-full min-w-0 overflow-hidden"
-              style={{ flex: viewMode === 'split' ? '0 0 calc((100% - 8px) * ' + splitRatio + ')' : '1 1 0%' }}
+              style={{ flex: viewMode === 'split' ? '0 0 calc(' + (splitRatio * 100) + '% - ' + (splitRatio * 8) + 'px)' : '1 1 0%' }}
             >
               <Viewport3D
                 layers={layers}
@@ -2666,7 +2666,7 @@ export default function App() {
           )}
 <div
               className="relative h-full min-w-0 overflow-hidden"
-              style={{ flex: viewMode === 'split' ? '0 0 calc((100% - 8px) * ' + (1 - splitRatio) + ')' : '1 1 0%' }}
+              style={{ flex: viewMode === 'split' ? '0 0 calc(' + ((1 - splitRatio) * 100) + '% - ' + ((1 - splitRatio) * 8) + 'px)' : '1 1 0%' }}
             >
               <Viewport2D
                 layers={layers}
