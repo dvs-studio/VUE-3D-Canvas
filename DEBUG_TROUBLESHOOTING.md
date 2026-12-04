@@ -65,3 +65,13 @@ Append new entries below. Do not replace previous entries.
 - **Confirmed:** changes were written directly to `main`. No new branch was created.
 - **Not tested:** no local checkout/runtime was available in this pass; fresh TypeScript/build validation and visual testing remain pending. A workflow run has not yet been associated with the source commits.
 - **Next action:** run lint/build and inspect the resulting N-panel in both combined and separate UV layouts. Verify that multiple sections can stay open, zoom and fit work, Touch Nav still toggles, and the Smart UV action is still reachable from the N-panel's Unwrap section.
+
+
+### 2026-12-04 01:55 CET — GPT-6 — UPDATE
+
+- **Scope:** final source hygiene and repository-state verification.
+- **Files / commit:** removed the now-unused `VectorPath` import from `src/renderer/Viewport2D.tsx`; commit `d6f4a9a79c332d77afead8ac308a5d793ae0822c`.
+- **Observed:** no obsolete tab state or duplicate Smart UV modal callback remains in the two edited UV files. Named-import scan found no additional unused named imports in `UVNPanel.tsx`; one unused type import in `Viewport2D.tsx` was removed.
+- **Branch state:** only the existing two historical AI branches plus `main` remain. No new branch was created. PR #1 and PR #2 remain open drafts; PR #2 remains protected from merge.
+- **Checks:** GitHub source inspection only. No workflow run is associated with the latest commits, and this pass cannot run the repository's npm toolchain in a local checkout. Lint/build and visual/device checks remain unverified.
+- **Next:** obtain a fresh `npm run lint` and `npm run host:sync` result, then verify both UV layouts and all N-panel controls before continuing to the split-view drag handle.
