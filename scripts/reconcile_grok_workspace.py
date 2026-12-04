@@ -61,7 +61,7 @@ def extract():
                 relative = PurePosixPath(*member.parts[1:])
                 is_source = str(relative) in selected_sources
                 is_texture = (
-                    len(relative.parts) == 3
+                    len(relative.parts) == 4
                     and PurePosixPath(*relative.parts[:2]) in TEXTURE_DIRS
                     and relative.suffix.lower() in {".jpg", ".jpeg"}
                 )
