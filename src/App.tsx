@@ -2338,7 +2338,8 @@ export default function App() {
 
           {/* 2D UV Texture Map Viewport */}
           {(viewMode === '2d' || viewMode === 'split') && (
-                      {viewMode === 'split' && (
+            <>
+          {viewMode === 'split' && (
             <div
               role="separator"
               aria-label="Resize 3D and 2D viewports"
@@ -2875,6 +2876,7 @@ export default function App() {
                 </div>
               )}
             </div>
+            </>
           )}
         </div>
       </div>
