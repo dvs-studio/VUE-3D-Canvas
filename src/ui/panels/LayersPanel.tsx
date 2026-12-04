@@ -30,7 +30,8 @@ import {
   Settings,
   Upload,
   RotateCcw,
-  Scissors
+  Scissors,
+  X
 } from 'lucide-react';
 
 interface LayersPanelProps {
@@ -56,6 +57,11 @@ interface LayersPanelProps {
   onToggleLock: (id: string) => void;
   onUpdateOpacity: (id: string, opacity: number) => void;
   onUpdateBlendMode: (id: string, mode: BlendMode) => void;
+  maskEditLayerId?: string | null;
+  maskDiagnosticLayerId?: string | null;
+  onToggleMaskEdit?: (id: string) => void;
+  onToggleMaskDiagnostic?: (id: string) => void;
+  onUpdateMaskMode?: (id: string, mode: 'normal' | 'mix') => void;
   onMoveLayer: (id: string, dir: 'up' | 'down') => void;
   onOpenExportDialog: (layerId: string, mode: 'merged' | 'alpha_mask') => void;
   onExportAlphaMaskDirect: (layerId: string) => void;
@@ -111,6 +117,11 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
   onToggleLock,
   onUpdateOpacity,
   onUpdateBlendMode,
+  maskEditLayerId = null,
+  maskDiagnosticLayerId = null,
+  onToggleMaskEdit,
+  onToggleMaskDiagnostic,
+  onUpdateMaskMode,
   onMoveLayer,
   onOpenExportDialog,
   onExportAlphaMaskDirect,
@@ -138,6 +149,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
   const longPressTimer = React.useRef<number | null>(null);
   const layerContextLongPressTimer = React.useRef<number | null>(null);
   const suppressLayerClickRef = React.useRef(false);
+  const maskDiagnosticTapRef = React.useRef<{ id: string; time: number } | null>(null);
   const [contextMenu, setContextMenu] = useState<{
     x: number;
     y: number;
@@ -162,38 +174,49 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
       className="flex flex-col h-full text-xs text-[#c8c8c8] select-none bg-[#383838]"
       onClick={() => setContextMenu(null)}
     >
-      {/* Top Toolbar: Blend Mode & Opacity */}
+      {/* Top Toolbar: Layer Blend / Mask Mode & Opacity */}
       <div className="p-2 border-b border-[#494949] bg-[#333] space-y-1.5">
-        <div className="flex items-center justify-between gap-1">
-          <label className="text-[10px] text-[#999] uppercase font-mono">Blend</label>
-          <select
-            disabled={!!activeLayer?.isBaseLayer}
-            value={activeLayer?.blendMode || 'normal'}
-            onChange={(e) => activeLayer && onUpdateBlendMode(activeLayer.id, e.target.value as BlendMode)}
-            className="bg-[#242424] border border-[#555] text-[#eee] rounded px-1.5 py-0.5 text-[11px] outline-none flex-1 cs5-inset"
-          >
-            {BLEND_MODES.map(mode => (
-              <option key={mode} value={mode}>
-                {mode.charAt(0).toUpperCase() + mode.slice(1).replace('_', ' ')}
-              </option>
-            ))}
-          </select>
-        </div>
-
+        {activeLayer?.layerRole === 'mask' ? (() => {
+          const maskIndex = layers.findIndex(layer => layer.id === activeLayer.id);
+          const lower = maskIndex > 0 ? layers[maskIndex - 1] : undefined;
+          const upper = maskIndex >= 0 && maskIndex < layers.length - 1 ? layers[maskIndex + 1] : undefined;
+          const mixAvailable = !!lower && !!upper && lower.id === activeLayer.maskTargetLayerId
+            && !lower.isGroup && !lower.isBaseLayer && lower.layerRole !== 'mask' && lower.layerRole !== 'tear'
+            && !upper.isGroup && !upper.isBaseLayer && upper.layerRole !== 'mask' && upper.layerRole !== 'tear';
+          return (
+            <div className="space-y-1">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[10px] text-[#999] uppercase font-mono">Mask Mode</label>
+                <select value={activeLayer.maskMode ?? 'normal'}
+                  onChange={event => onUpdateMaskMode?.(activeLayer.id, event.target.value as 'normal' | 'mix')}
+                  className="bg-[#242424] border border-[#555] text-[#eee] rounded px-1.5 py-0.5 text-[11px] outline-none flex-1 cs5-inset">
+                  <option value="normal">Normal (Pass Through)</option>
+                  <option value="mix">Mix (Adjacent Layers)</option>
+                </select>
+              </div>
+              {activeLayer.maskMode === 'mix' && (
+                <div className={mixAvailable ? 'text-[9px] leading-snug text-[#a6e3a1]' : 'text-[9px] leading-snug text-[#e5a038]'}>
+                  {mixAvailable ? 'Mix uses only the directly adjacent layers.' : 'Mix unavailable: place valid paint layers directly above and below. The mask is preserved.'}
+                </div>
+              )}
+            </div>
+          );
+        })() : (
+          <div className="flex items-center justify-between gap-1">
+            <label className="text-[10px] text-[#999] uppercase font-mono">Blend</label>
+            <select disabled={!!activeLayer?.isBaseLayer} value={activeLayer?.blendMode || 'normal'}
+              onChange={(e) => activeLayer && onUpdateBlendMode(activeLayer.id, e.target.value as BlendMode)}
+              className="bg-[#242424] border border-[#555] text-[#eee] rounded px-1.5 py-0.5 text-[11px] outline-none flex-1 cs5-inset">
+              {BLEND_MODES.map(mode => <option key={mode} value={mode}>{mode.charAt(0).toUpperCase() + mode.slice(1).replace('_', ' ')}</option>)}
+            </select>
+          </div>
+        )}
         <div className="flex items-center justify-between gap-2">
           <span className="text-[10px] text-[#999] uppercase font-mono">Opacity</span>
-          <input
-            type="range"
-            disabled={false}
-            min="0"
-            max="100"
-            value={activeLayer?.opacity ?? 100}
+          <input type="range" min="0" max="100" value={activeLayer?.opacity ?? 100}
             onChange={(e) => activeLayer && onUpdateOpacity(activeLayer.id, Number(e.target.value))}
-            className="flex-1 accent-[#3d7fb8] h-1.5"
-          />
-          <span className="text-[10px] font-mono text-[#eee] w-7 text-right">
-            {activeLayer?.opacity ?? 100}%
-          </span>
+            className="flex-1 accent-[#3d7fb8] h-1.5" />
+          <span className="text-[10px] font-mono text-[#eee] w-7 text-right">{activeLayer?.opacity ?? 100}%</span>
         </div>
       </div>
 
@@ -263,7 +286,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
           return (
             <div
               key={layer.id}
-              onClick={() => { if (suppressLayerClickRef.current) { suppressLayerClickRef.current = false; return; } onSelectLayer(layer.id); }}
+              onClick={() => { if (suppressLayerClickRef.current) { suppressLayerClickRef.current = false; return; } if (layer.layerRole === 'mask' && onToggleMaskEdit) onToggleMaskEdit(layer.id); else onSelectLayer(layer.id); }}
               onContextMenu={(e) => handleContextMenu(e, layer.id)}
               onPointerDown={(e) => {
                 if (e.pointerType === 'touch') {
@@ -336,7 +359,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
                 <div className="truncate font-medium text-[11px] leading-tight">
                   {layer.name}
                   {layer.isBaseLayer && <span className="ml-1 px-1 py-0.5 rounded border border-[#9a7138] text-[#e5a038] text-[8px]">BASE</span>}
-                  {layer.layerRole === 'mask' && <span className="ml-1 px-1 py-0.5 rounded border border-[#6c9b70] text-[#a6e3a1] text-[8px]">MASK</span>}
+                  {layer.layerRole === 'mask' && <span className="ml-1 px-1 py-0.5 rounded border border-[#6c9b70] text-[#a6e3a1] text-[8px]">MASK</span>}{maskEditLayerId === layer.id && <span className="ml-1 px-1 py-0.5 rounded border border-[#3d7fb8] text-[#7dd3fc] text-[8px]">EDIT</span>}
                   {layer.layerRole === 'tear' && <span className="ml-1 px-1 py-0.5 rounded border border-[#a65f8c] text-[#f9a8d4] text-[8px]">TEAR</span>}
                   {layer.layerRole === 'matcap' && <span className="ml-1 px-1 py-0.5 rounded border border-[#8b7bb5] text-[#c4b5fd] text-[8px]">MATCAP</span>}
                 </div>
@@ -366,6 +389,23 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
                 </button>
               )}
 
+              {layer.layerRole === 'mask' && onToggleMaskDiagnostic && (
+                <button type="button" onClick={(event) => {
+                  event.stopPropagation();
+                  const now = Date.now();
+                  const previous = maskDiagnosticTapRef.current;
+                  if (previous && previous.id === layer.id && now - previous.time < 420) {
+                    onToggleMaskDiagnostic(layer.id);
+                    maskDiagnosticTapRef.current = null;
+                  } else {
+                    maskDiagnosticTapRef.current = { id: layer.id, time: now };
+                  }
+                }}
+                  className={maskDiagnosticLayerId === layer.id ? 'p-1 rounded border border-red-300 bg-red-900/30 text-red-200' : 'p-1 rounded border border-transparent text-[#777] hover:text-white'}
+                  title="Double-click or double-tap X to toggle mask diagnostic preview">
+                  <X className="w-3 h-3" />
+                </button>
+              )}
               {/* Lock toggle */}
               {!layer.isBaseLayer && <button
                 onClick={(e) => { e.stopPropagation(); onToggleLock(layer.id); }}

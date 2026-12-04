@@ -152,6 +152,8 @@ export default function App() {
   });
 
   const [activeLayerId, setActiveLayerId] = useState<string>('layer_details');
+  const [maskEditLayerId, setMaskEditLayerId] = useState<string | null>(null);
+  const [maskDiagnosticLayerId, setMaskDiagnosticLayerId] = useState<string | null>(null);
   const [activeTool, setActiveTool] = useState<ToolType>('brush');
   const [brushes, setBrushes] = useState<BrushPreset[]>(DEFAULT_BRUSH_PRESETS);
   const [activeBrush, setActiveBrush] = useState<BrushPreset>(DEFAULT_BRUSH_PRESETS[0]);
@@ -916,6 +918,8 @@ export default function App() {
     updated.splice(targetIndex + 1, 0, newLayer);
     setLayers(updated);
     setActiveLayerId(id);
+    setMaskEditLayerId(id);
+    setMaskDiagnosticLayerId(null);
     undoBuffer.pushState('Add Layer Mask', updated);
     notifyTextureUpdated();
   };
@@ -1502,6 +1506,32 @@ export default function App() {
     }
   };
 
+  const handleToggleMaskEdit = (layerId: string) => {
+    const mask = layers.find(layer => layer.id === layerId && layer.layerRole === 'mask');
+    if (!mask) return;
+    if (maskEditLayerId === layerId) {
+      setMaskEditLayerId(null);
+      setMaskDiagnosticLayerId(null);
+      const targetId = mask.maskTargetLayerId || layers[Math.max(0, layers.findIndex(layer => layer.id === layerId) - 1)]?.id;
+      if (targetId) handleSelectLayer(targetId);
+      return;
+    }
+    setMaskDiagnosticLayerId(null);
+    setMaskEditLayerId(layerId);
+    handleSelectLayer(layerId);
+  };
+
+  const handleToggleMaskDiagnostic = (layerId: string) => {
+    setMaskDiagnosticLayerId(current => current === layerId ? null : layerId);
+  };
+
+  const handleUpdateMaskMode = (layerId: string, mode: 'normal' | 'mix') => {
+    const updated = layers.map(layer => layer.id === layerId && layer.layerRole === 'mask' ? { ...layer, maskMode: mode } : layer);
+    setLayers(updated);
+    undoBuffer.pushState(mode === 'mix' ? 'Set Mask Mode to Mix' : 'Set Mask Mode to Normal', updated);
+    notifyTextureUpdated();
+  };
+
   const handleSetLayerUV = (layerId: string, channelId: string) => {
     setLayers(prev => prev.map(l => (l.id === layerId ? { ...l, uvChannel: channelId } : l)));
     if (layerId === activeLayerId && activeGeometry && UVChannelManager.setActiveChannel(activeGeometry, channelId)) {
@@ -1643,6 +1673,13 @@ export default function App() {
           canvas: cvs,
           ctx,
           channel: l.channel as any,
+          layerRole: l.layerRole,
+          maskTargetLayerId: l.maskTargetLayerId,
+          maskMode: l.maskMode ?? 'normal',
+          tearStackDepth: l.tearStackDepth,
+          isTextureFill: l.isTextureFill,
+          textureFillConfig: l.textureFillConfig,
+          uvChannel: l.uvChannel,
           pbrSettings: l.pbrSettings || {
             roughness: project.materialProperties?.roughness ?? 0.5,
             metallic: project.materialProperties?.metallic ?? 0,
@@ -2330,6 +2367,7 @@ export default function App() {
                 customRefreshRate={preferences.customRefreshRate}
                 navSensitivity={preferences.navSensitivity}
                 viewSnapTrigger={viewSnapTrigger}
+                maskDiagnosticLayerId={maskDiagnosticLayerId}
                 selectionFeedback={preferences.selectionFeedback || 'lighten'}
                 onToggleSelectionFeedback={() => handleUpdatePreferences({ selectionFeedback: (preferences.selectionFeedback || 'lighten') === 'darken' ? 'lighten' : 'darken' })}
               />
@@ -2522,7 +2560,17 @@ export default function App() {
                             onDeleteSelectedLayers={handleDeleteSelectedLayers}
                             onRenameGroup={handleRenameGroup}
                             onToggleGroupCollapse={handleToggleGroupCollapse}
-                            onDeleteLayer={handleDeleteLayer}
+                            maskEditLayerId={maskEditLayerId}
+                            maskDiagnosticLayerId={maskDiagnosticLayerId}
+                            onToggleMaskEdit={handleToggleMaskEdit}
+                            onToggleMaskDiagnostic={handleToggleMaskDiagnostic}
+                            onUpdateMaskMode={handleUpdateMaskMode}
+                            maskEditLayerId={maskEditLayerId}
+                      maskDiagnosticLayerId={maskDiagnosticLayerId}
+                      onToggleMaskEdit={handleToggleMaskEdit}
+                      onToggleMaskDiagnostic={handleToggleMaskDiagnostic}
+                      onUpdateMaskMode={handleUpdateMaskMode}
+                      onDeleteLayer={handleDeleteLayer}
                             onDuplicateLayer={handleDuplicateLayer}
                             onToggleVisibility={handleToggleVisibility}
                             onToggleLock={handleToggleLock}
@@ -2709,6 +2757,11 @@ export default function App() {
                             onDeleteSelectedLayers={handleDeleteSelectedLayers}
                             onRenameGroup={handleRenameGroup}
                       onToggleGroupCollapse={handleToggleGroupCollapse}
+                      maskEditLayerId={maskEditLayerId}
+                      maskDiagnosticLayerId={maskDiagnosticLayerId}
+                      onToggleMaskEdit={handleToggleMaskEdit}
+                      onToggleMaskDiagnostic={handleToggleMaskDiagnostic}
+                      onUpdateMaskMode={handleUpdateMaskMode}
                       onDeleteLayer={handleDeleteLayer}
                       onDuplicateLayer={handleDuplicateLayer}
                       onToggleVisibility={handleToggleVisibility}

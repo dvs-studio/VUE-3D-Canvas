@@ -151,6 +151,12 @@ export class XBlendManager {
         channel: layer.channel,
         dataUrl: layer.canvas.toDataURL('image/png'),
         pbrSettings: _pbr,
+        layerRole: layer.layerRole,
+        maskTargetLayerId: layer.maskTargetLayerId,
+        maskMode: layer.maskMode ?? 'normal',
+        tearStackDepth: layer.tearStackDepth,
+        isTextureFill: layer.isTextureFill,
+        textureFillConfig: layer.textureFillConfig,
       };
     });
 

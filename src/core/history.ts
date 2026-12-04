@@ -100,6 +100,7 @@ export class UndoRingBuffer {
         isTextureFill: layer.isTextureFill,
         textureFillConfig: layer.textureFillConfig,
         maskTargetLayerId: layer.maskTargetLayerId,
+        maskMode: layer.maskMode,
         pbrSettings: layer.pbrSettings ? { ...layer.pbrSettings, bumpRamp: layer.pbrSettings.bumpRamp?.map(stop => ({ ...stop })) } : undefined,
       };
     });
@@ -183,6 +184,7 @@ export class UndoRingBuffer {
         if ('isTextureFill' in sd) targetLayer.isTextureFill = sd.isTextureFill;
         if ('textureFillConfig' in sd) targetLayer.textureFillConfig = sd.textureFillConfig;
         if ('maskTargetLayerId' in sd) targetLayer.maskTargetLayerId = sd.maskTargetLayerId;
+        if ('maskMode' in sd) targetLayer.maskMode = sd.maskMode;
         if ('pbrSettings' in sd) targetLayer.pbrSettings = sd.pbrSettings ? { ...sd.pbrSettings } : undefined;
       }
     });

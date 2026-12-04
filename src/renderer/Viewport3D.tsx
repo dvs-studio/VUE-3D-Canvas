@@ -81,6 +81,7 @@ interface Viewport3DProps {
   frameMeshComponentTrigger?: { id: string; timestamp: number } | null;
   isSymmetryX?: boolean;
   selectionMask?: SelectionMask | null;
+  maskDiagnosticLayerId?: string | null;
   onUpdateSelectionMask?: (mask: SelectionMask | null) => void;
   symmetryConfig?: SymmetryConfig;
   hdriSettings?: HDRISettings;
@@ -158,6 +159,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
   frameMeshComponentTrigger = null,
   isSymmetryX = false,
   selectionMask = null,
+  maskDiagnosticLayerId = null,
   onUpdateSelectionMask,
   symmetryConfig,
   hdriSettings: controlledHdriSettings,
@@ -414,8 +416,23 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     // Mask layers are non-destructive helpers. Their luminance controls the
     // opacity of the layer they target; they are never drawn as colour layers.
     const maskAlphaByTarget = new Map<string, Uint8ClampedArray>();
-    for (const maskLayer of layers) {
-      if (!maskLayer.visible || maskLayer.layerRole !== 'mask' || !maskLayer.maskTargetLayerId) continue;
+    const mixCanvasByMaskId = new Map<string, HTMLCanvasElement>();
+    const mixSourceLayerIds = new Set<string>();
+    const isLayerVisible = (layer: Layer) => {
+      if (!layer.visible || layer.isGroup || layer.isBaseLayer) return false;
+      if (layer.groupId) {
+        const parentGroup = layers.find(candidate => candidate.id === layer.groupId);
+        if (parentGroup && !parentGroup.visible) return false;
+      }
+      return true;
+    };
+
+    // Normal masks only affect their directly linked layer immediately below.
+    for (let maskIndex = 0; maskIndex < layers.length; maskIndex++) {
+      const maskLayer = layers[maskIndex];
+      if (!maskLayer.visible || maskLayer.layerRole !== 'mask' || !maskLayer.maskTargetLayerId || (maskLayer.maskMode ?? 'normal') !== 'normal') continue;
+      const linkedBelow = layers[maskIndex - 1];
+      if (!linkedBelow || linkedBelow.id !== maskLayer.maskTargetLayerId || linkedBelow.isGroup || linkedBelow.isBaseLayer) continue;
       if (maskLayer.groupId) {
         const parentGroup = layers.find(candidate => candidate.id === maskLayer.groupId);
         if (parentGroup && !parentGroup.visible) continue;
@@ -431,17 +448,78 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         for (let pixel = 0; pixel < pixelCount; pixel++) {
           const i = pixel * 4;
           const luminance = (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2]) / 255;
-          const pixelAlpha = pixels[i + 3] / 255;
-          const maskOpacity = Math.max(0, Math.min(1, (maskLayer.opacity ?? 100) / 100));
-          // Transparent/untouched mask pixels are neutral. Alpha gates the
-          // amount by which grayscale luminance moves coverage away from 1.
-          const influence = pixelAlpha * maskOpacity;
-          const coverage = 1 - (1 - luminance) * influence;
-          combined[pixel] = Math.round(combined[pixel] * coverage);
+          const influence = (pixels[i + 3] / 255) * Math.max(0, Math.min(1, (maskLayer.opacity ?? 100) / 100));
+          combined[pixel] = Math.round(combined[pixel] * (1 - (1 - luminance) * influence));
         }
         maskAlphaByTarget.set(maskLayer.maskTargetLayerId, combined);
       } catch (error) {
         console.warn('Skipping an unreadable layer mask:', error);
+      }
+    }
+
+    // Mix is a local three-layer operation: mask + immediate lower/upper paint neighbours.
+    // Transparent mask pixels are neutral and preserve ordinary top-over-bottom stacking.
+    for (let maskIndex = 0; maskIndex < layers.length; maskIndex++) {
+      const maskLayer = layers[maskIndex];
+      if (!maskLayer.visible || maskLayer.layerRole !== 'mask' || maskLayer.maskMode !== 'mix') continue;
+      const lower = layers[maskIndex - 1];
+      const upper = layers[maskIndex + 1];
+      if (!lower || !upper || lower.id !== maskLayer.maskTargetLayerId
+        || lower.isGroup || lower.isBaseLayer || lower.layerRole === 'mask' || lower.layerRole === 'tear'
+        || upper.isGroup || upper.isBaseLayer || upper.layerRole === 'mask' || upper.layerRole === 'tear') continue;
+      const maskCanvas = document.createElement('canvas');
+      maskCanvas.width = width; maskCanvas.height = height;
+      const lowerCanvas = document.createElement('canvas');
+      lowerCanvas.width = width; lowerCanvas.height = height;
+      const upperCanvas = document.createElement('canvas');
+      upperCanvas.width = width; upperCanvas.height = height;
+      const maskContext = maskCanvas.getContext('2d');
+      const lowerContext = lowerCanvas.getContext('2d');
+      const upperContext = upperCanvas.getContext('2d');
+      if (!maskContext || !lowerContext || !upperContext) continue;
+      maskContext.drawImage(maskLayer.canvas, 0, 0, width, height);
+      lowerContext.drawImage(lower.canvas, 0, 0, width, height);
+      upperContext.drawImage(upper.canvas, 0, 0, width, height);
+      try {
+        const maskPixels = maskContext.getImageData(0, 0, width, height).data;
+        const lowerPixels = lowerContext.getImageData(0, 0, width, height).data;
+        const upperPixels = upperContext.getImageData(0, 0, width, height).data;
+        const outputCanvas = document.createElement('canvas');
+        outputCanvas.width = width; outputCanvas.height = height;
+        const outputContext = outputCanvas.getContext('2d');
+        if (!outputContext) continue;
+        const output = outputContext.createImageData(width, height);
+        const maskOpacity = Math.max(0, Math.min(1, (maskLayer.opacity ?? 100) / 100));
+        const sourceOpacity = (layer: Layer) => {
+          const pbr = layer.pbrSettings || ({} as any);
+          const enabled = pbr.colorOn ?? !['height', 'normal', 'emission', 'roughness'].includes(layer.channel);
+          return isLayerVisible(layer) && enabled
+            ? Math.max(0, Math.min(1, (layer.opacity ?? 100) / 100)) * Math.max(0, Math.min(1, pbr.colorInfluence ?? 1))
+            : 0;
+        };
+        const lowerOpacity = sourceOpacity(lower);
+        const upperOpacity = sourceOpacity(upper);
+        for (let i = 0; i < output.data.length; i += 4) {
+          const maskInfluence = (maskPixels[i + 3] / 255) * maskOpacity;
+          const luminance = (0.299 * maskPixels[i] + 0.587 * maskPixels[i + 1] + 0.114 * maskPixels[i + 2]) / 255;
+          const upperWeight = 1 - (1 - luminance) * maskInfluence;
+          const lowerAlpha = (lowerPixels[i + 3] / 255) * lowerOpacity;
+          const upperAlpha = (upperPixels[i + 3] / 255) * upperOpacity;
+          const alpha = lowerAlpha * (1 - upperWeight) + upperAlpha * upperWeight;
+          const red = lowerPixels[i] * lowerAlpha * (1 - upperWeight) + upperPixels[i] * upperAlpha * upperWeight;
+          const green = lowerPixels[i + 1] * lowerAlpha * (1 - upperWeight) + upperPixels[i + 1] * upperAlpha * upperWeight;
+          const blue = lowerPixels[i + 2] * lowerAlpha * (1 - upperWeight) + upperPixels[i + 2] * upperAlpha * upperWeight;
+          output.data[i] = alpha > 0 ? Math.round(red / alpha) : 0;
+          output.data[i + 1] = alpha > 0 ? Math.round(green / alpha) : 0;
+          output.data[i + 2] = alpha > 0 ? Math.round(blue / alpha) : 0;
+          output.data[i + 3] = Math.round(alpha * 255);
+        }
+        outputContext.putImageData(output, 0, 0);
+        mixCanvasByMaskId.set(maskLayer.id, outputCanvas);
+        mixSourceLayerIds.add(lower.id);
+        mixSourceLayerIds.add(upper.id);
+      } catch (error) {
+        console.warn('Skipping an unreadable Mask Mix input:', error);
       }
     }
 
@@ -511,7 +589,18 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
 
     let hasEmissive = false;
     for (const layer of layers) {
-      if (!layer.visible || layer.isGroup || layer.isBaseLayer || layer.layerRole === 'mask' || layer.layerRole === 'tear') continue;
+      if (layer.layerRole === 'mask') {
+        const mixCanvas = mixCanvasByMaskId.get(layer.id);
+        if (mixCanvas) {
+          ctx.save();
+          ctx.globalAlpha = 1;
+          ctx.globalCompositeOperation = 'source-over';
+          ctx.drawImage(mixCanvas, 0, 0, width, height);
+          ctx.restore();
+        }
+        continue;
+      }
+      if (!layer.visible || layer.isGroup || layer.isBaseLayer || layer.layerRole === 'tear') continue;
       if (layer.groupId) {
         const parentGroup = layers.find(candidate => candidate.id === layer.groupId);
         if (parentGroup && !parentGroup.visible) continue;
@@ -542,7 +631,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
           maskedContext.putImageData(alphaPixels, 0, 0);
         } else maskedLayerCanvas = null;
       }
-      if (colorOn && colorInfluence > 0) {
+      if (colorOn && colorInfluence > 0 && !mixSourceLayerIds.has(layer.id)) {
         ctx.save();
         ctx.globalAlpha = opacity * colorInfluence;
         ctx.globalCompositeOperation = layer.blendMode === 'multiply' ? 'multiply'
@@ -679,6 +768,49 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       }
     }
 
+    if (maskDiagnosticLayerId) {
+      const diagnosticLayer = layers.find(layer => layer.id === maskDiagnosticLayerId && layer.layerRole === 'mask');
+      if (diagnosticLayer) {
+        try {
+          const source = diagnosticLayer.ctx.getImageData(0, 0, diagnosticLayer.canvas.width, diagnosticLayer.canvas.height);
+          const diagnostic = ctx.createImageData(width, height);
+          const opacity = Math.max(0, Math.min(1, (diagnosticLayer.opacity ?? 100) / 100));
+          for (let y = 0; y < height; y++) {
+            const sy = Math.min(diagnosticLayer.canvas.height - 1, Math.floor(y * diagnosticLayer.canvas.height / height));
+            for (let x = 0; x < width; x++) {
+              const sx = Math.min(diagnosticLayer.canvas.width - 1, Math.floor(x * diagnosticLayer.canvas.width / width));
+              const si = (sy * diagnosticLayer.canvas.width + sx) * 4;
+              const di = (y * width + x) * 4;
+              const alpha = (source.data[si + 3] / 255) * opacity;
+              const luminance = (0.299 * source.data[si] + 0.587 * source.data[si + 1] + 0.114 * source.data[si + 2]) / 255;
+              if (alpha <= 0.001) {
+                diagnostic.data[di] = diagnostic.data[di + 1] = diagnostic.data[di + 2] = 38;
+              } else if (luminance >= 0.5) {
+                const value = Math.round(78 + 150 * ((luminance - 0.5) * 2) * alpha);
+                diagnostic.data[di] = diagnostic.data[di + 1] = diagnostic.data[di + 2] = value;
+              } else {
+                const amount = ((0.5 - luminance) * 2) * alpha;
+                diagnostic.data[di] = Math.round(92 + 78 * amount);
+                diagnostic.data[di + 1] = Math.round(82 - 18 * amount);
+                diagnostic.data[di + 2] = Math.round(82 - 18 * amount);
+              }
+              diagnostic.data[di + 3] = 255;
+            }
+          }
+          ctx.putImageData(diagnostic, 0, 0);
+          if (emCtx) { emCtx.fillStyle = '#000000'; emCtx.fillRect(0, 0, width, height); }
+          const hc = heightCanvas.getContext('2d');
+          const rc = roughnessCanvas.getContext('2d');
+          const nc = normalCanvas.getContext('2d');
+          if (hc) { hc.fillStyle = '#000000'; hc.fillRect(0, 0, width, height); }
+          if (rc) { rc.fillStyle = '#ffffff'; rc.fillRect(0, 0, width, height); }
+          if (nc) { nc.fillStyle = 'rgb(128,128,255)'; nc.fillRect(0, 0, width, height); }
+        } catch (error) {
+          console.warn('Could not render mask diagnostic preview:', error);
+        }
+      }
+    }
+
     const updateTexture = (texture: THREE.CanvasTexture | null) => {
       if (!texture) return;
       texture.generateMipmaps = true;
@@ -702,7 +834,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     }
     hasEmissiveRef.current = hasEmissive;
     if (onCompositeCanvasReady) onCompositeCanvasReady(compCanvas);
-  }, [layers, compositeCanvas, onCompositeCanvasReady]);
+  }, [layers, compositeCanvas, onCompositeCanvasReady, maskDiagnosticLayerId]);
 
   // Initialize Three.js scene
   useEffect(() => {

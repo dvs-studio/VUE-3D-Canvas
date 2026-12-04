@@ -124,6 +124,8 @@ export interface Layer {
   /** Non-destructive helper layer role; mask layers target another layer and are not composited directly. */
   layerRole?: 'mask' | 'tear' | 'matcap';
   maskTargetLayerId?: string;
+  /** Mask compositing: pass-through to the linked layer, or mix adjacent layers. */
+  maskMode?: 'normal' | 'mix';
   /** Number of underlying paint layers reached by a Tear Layer's green stack mask. */
   tearStackDepth?: number;
   /** Reserved, immutable bottom-of-stack fallback/base layer. */
@@ -288,6 +290,7 @@ export interface UndoSnapshot {
     isTextureFill?: boolean;
     textureFillConfig?: TextureFillConfig;
     maskTargetLayerId?: string;
+    maskMode?: 'normal' | 'mix';
     pbrSettings?: LayerPBRSettings;
   }[];
 }
@@ -385,6 +388,12 @@ export interface XBlendProject {
     bumpRamp?: BumpRampStop[];
     normalLock?: boolean;
     maps?: { color?: string; emission?: string; height?: string; reflection?: string; normal?: string };
+    layerRole?: Layer['layerRole'];
+    maskTargetLayerId?: string;
+    maskMode?: 'normal' | 'mix';
+    tearStackDepth?: number;
+    isTextureFill?: boolean;
+    textureFillConfig?: TextureFillConfig;
   }[];
   nodeGraph: {
     nodes: GraphNode[];
