@@ -2395,6 +2395,7 @@ export default function App() {
               isSplitView={viewMode === 'split'}
                 />
             </div>
+            </>
           )}
 
           {/* Autodesk Sketchbook Pro & Maya Lagoon Radial Interface */}
