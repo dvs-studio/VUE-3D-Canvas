@@ -2046,7 +2046,7 @@ export default function App() {
           const pbr = item.pbrSettings || ({} as any);
           return item.channel !== 'color' || !!pbr.bumpOn || !!pbr.normalLock || !!pbr.emissionOn || !!pbr.reflectionOn;
         };
-        if (!isPaintLayer(lower) || !isPaintLayer(upper) || hasUnsupportedMaps(lower) || hasUnsupportedMaps(upper)) {
+        if (!lower || !upper || !isPaintLayer(lower) || !isPaintLayer(upper) || hasUnsupportedMaps(lower) || hasUnsupportedMaps(upper)) {
           console.warn('Rasterize Mask Mix requires two adjacent colour-only paint layers; the mask and inputs were preserved.');
           return;
         }
