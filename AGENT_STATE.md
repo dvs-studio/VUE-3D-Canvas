@@ -1,6 +1,30 @@
-> Current handover pointer — 2026-12-04: read the newest top block of AGENTS.md first. Active work stays on main; all troubleshooting entries belong in DEBUG_TROUBLESHOOTING.md. Agents should inspect and use relevant Grok workspace skills/references under .Grok/ when applicable. Current UV N-panel accordion source edits are not yet build-verified or visually accepted.
+> Current handover pointer — 2026-12-04: tasks 1–5 have source implementations on main; task 6 browser/device acceptance and latest CI run #425 are pending. Read the CURRENT ACTIVE HANDOVER in AGENTS.md and the single log DEBUG_TROUBLESHOOTING.md before work.
 
 # AGENT_STATE.md - VUE 3D Canvas Architecture & Fast Tracking Ledger
+
+## CURRENT ACTIVE HANDOVER — 2026-12-04 — Grok tasks 1–6 — `LOG-2026-12-04-GPT6-TASKS-1-6`
+
+**Branch:** `main` only. No feature/debug/handoff branches and no routine PRs.
+
+**Canonical debugging:** `DEBUG_TROUBLESHOOTING.md` is the only troubleshooting log. All agents must read it before changes and append START/UPDATE/STOP records there.
+
+**Grok knowledge parity:** inspect and apply relevant preserved skills under `.Grok/.grok/skills/` and references under `.Grok/.grok/references/`. Read the skill and relevant references before using them. Do not copy the separate Grok App Builder package into VUE.
+
+**Tasks 1–5 source implementation now on main:**
+1. UV N-panel independent accordions and Display zoom controls; duplicate zoom/Smart UV controls removed; Touch Nav preserved.
+2. Split-view divider supports pointer/touch drag, keyboard adjustment and a 25–75% ratio clamp.
+3. Rasterize actions cover Material Fill, Mask Normal/Mix, Tear and the stored Matcap cookie. Undo history now restores layer order/references, metadata and canvas dimensions.
+4. Bump/Height, Displacement and Normal are grouped in one context-menu submenu.
+5. Mask Normal is linked-layer-only; Mix is restricted to directly adjacent colour-only layers. Mask edit toggling, double-tap/click X diagnostic preview and XBlend persistence are wired. The 2D UV veil is preserved.
+
+**Validation status:** workflow #413 source lint/build/host-sync/package checks passed but its final generated-output commit hit a concurrent rebase conflict. Workflow #414 failed due an unmatched JSX fragment; that fragment was removed. The workflow now serializes self-host packaging. Latest source validation run #425 is queued at head `29a5f51657eea5c82d8f04afdc6dd9b73364529c`. Do not claim acceptance until it passes.
+
+**Task 6 is still pending:** run browser-smoke at desktop and 390×844 mobile sizes, inspect both screenshots, and interactively verify divider drag, UV accordion/zoom, Touch Nav, mask modes/diagnostic, Rasterize undo/redo and conversion submenu. If no browser runtime is available, record the blocker rather than claiming success.
+
+Read `DEBUG_TROUBLESHOOTING.md` for the detailed implementation record and next actions.
+
+---
+
 
 ## PIN — read only this far
 
