@@ -826,3 +826,16 @@ This is a reconciliation/build record, not a claim that the remaining product ba
 - **Validation boundary:** source edits are on `main`; a fresh TypeScript/lint/build/package run and manual desktop/tablet acceptance have not yet been confirmed. Do not call this task fully verified until those checks pass.
 - **Next:** run fresh diagnostics/build; test both combined and separate UV layouts; then implement the split-view drag handle. Remaining backlog: Rasterize special layers with undo, unified Displacement/Normal command, and adjacent-layer Mask Normal/Mix rules.
 
+
+
+## 2026-12-04 — GPT-6 — id `LOG-2026-12-04-GPT6-TASKS-1-6`
+
+- Continued the Grok-ordered tasks 1–6 directly on `main`; no branches created.
+- UV N-panel accordion and Display zoom controls are in place; duplicate floating zoom and Smart UV modal/handler removed; Touch Nav retained.
+- Added pointer/touch/keyboard split divider with a 25–75% clamp and valid CSS pane sizing.
+- Added Rasterize for Material Fill, Mask Normal/Mix, Tear and the stored Matcap cookie. Expanded undo snapshots to restore layer instances/order, metadata and canvas dimensions.
+- Grouped Bump/Height, Displacement and Normal under one context-menu submenu.
+- Added adjacent-only Mask Normal/Mix behaviour, mask editing toggle, double-click/double-tap X diagnostic preview, and XBlend persistence. Mix is explicitly limited to adjacent colour-only layers; the 2D UV veil was left unchanged.
+- Workflow #413 passed source lint/build/host-sync/package checks but failed its generated-output commit during a concurrent rebase. Workflow #414 failed due an unmatched JSX fragment; the stray fragment was removed. Build concurrency was changed to serialize package commits. Latest validation run #425 is queued at commit `29a5f51657eea5c82d8f04afdc6dd9b73364529c`.
+- Task 6 browser/device acceptance remains pending; no browser runtime/local checkout was available during this pass. Matcap rasterization processes the stored painted cookie, not a camera-dependent UV bake of the live shader.
+- Next: inspect run #425, fix any build errors, then perform desktop/mobile browser-smoke and interactive acceptance. See `DEBUG_TROUBLESHOOTING.md` for exact details.
