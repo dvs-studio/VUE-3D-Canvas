@@ -32,18 +32,13 @@ import { UVSculptMode } from '../core/types';
 import { UVChannelManager } from '../tools/uvChannelManager';
 import { 
   Layers, 
-  ZoomIn, 
-  ZoomOut, 
-  Check, 
-  X, 
+
   MousePointer, 
   Move, 
   Smartphone, 
-  RotateCcw, 
-  Maximize2, 
-  Sliders,
+
   Paintbrush,
-  Wand2,
+
 } from 'lucide-react';
 
 interface Viewport2DProps {
