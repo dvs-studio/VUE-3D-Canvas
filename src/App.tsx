@@ -2831,8 +2831,6 @@ export default function App() {
                             onToggleMaskEdit={handleToggleMaskEdit}
                             onToggleMaskDiagnostic={handleToggleMaskDiagnostic}
                             onUpdateMaskMode={handleUpdateMaskMode}
-                            maskEditLayerId={maskEditLayerId}
-                      maskDiagnosticLayerId={maskDiagnosticLayerId}
                       onDeleteLayer={handleDeleteLayer}
                             onDuplicateLayer={handleDuplicateLayer}
                             onToggleVisibility={handleToggleVisibility}
