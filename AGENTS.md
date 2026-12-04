@@ -1,5 +1,17 @@
 # AGENTS.md - VUE 3D Canvas Developer Handover
 
+## CONTINUE FROM HERE — 2026-12-04 — Main-branch continuity & UV N-panel — `LOG-2026-12-04-GPT6-UV-NPANEL`
+
+**Use `main` as the only active development branch.** Do not create agent-specific, feature, debug, backup or handoff branches. Existing November AI branches and draft PRs are historical references only; inspect and selectively port verified work if needed. Do not merge PR #2.
+
+**Single troubleshooting record:** every agent must read and append to `DEBUG_TROUBLESHOOTING.md`. Do not create multiple bug-log MD files. Record START/UPDATE/STOP, exact commit/run IDs, findings, test evidence and untested risks there.
+
+**Grok skill parity:** agents must inspect the preserved Grok workspace under `.Grok/` and use relevant skills/references from its `skills/` and `references/` directories when they materially help. Read the relevant `SKILL.md` and its linked references before applying it. Prioritize relevant Three.js, design-ui, controls, browser-QA, performance and UI-reference material for VUE tasks. Do not force unrelated game-generation, auth or API skills into this project. Keep the workspace intact and do not copy the Grok App Builder app/package into the VUE product.
+
+**Latest work in this pass:** converted the UV N-panel from exclusive tabs to independent accordion sections (Display, Unwrap, Channels, Sculpt, Mirror); moved zoom in/out/reset/fit into Display; removed the duplicate floating zoom cluster and duplicate Smart UV modal/handler from `Viewport2D`; preserved Touch Nav as a separate control. Source commits end at `12064edd19b6eeffcd95edd9ee498d9af0047274`. This is source-only evidence until a fresh lint/build/package run is confirmed. Do not claim manual visual acceptance.
+
+**Immediate next:** run fresh TypeScript diagnostics/build and test both UV layouts. Then implement the combo-view pointer/touch drag handle with nonzero pane minimum widths. Continue the existing order: Rasterize special layers with undo restoration; combine Displacement/Normal commands without repeating greyscale conversion; finish adjacent-layer Mask Normal/Mix semantics while preserving the 2D veil. Update `DEBUG_TROUBLESHOOTING.md` throughout.
+
 ## CONTINUE FROM HERE — 2026-12-04 — Archive reconciliation — LOG-2026-12-04-GPT6-ARCHIVE-RECONCILIATION
 
 **This is the newest authoritative handover.** The 2026-12-02 Grok partial source pass was followed by a successful self-host workflow and sync commit; it is no longer accurate to describe that pass as source-only or to request the same host sync again.
