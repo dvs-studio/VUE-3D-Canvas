@@ -839,3 +839,13 @@ This is a reconciliation/build record, not a claim that the remaining product ba
 - Workflow #413 passed source lint/build/host-sync/package checks but failed its generated-output commit during a concurrent rebase. Workflow #414 failed due an unmatched JSX fragment; the stray fragment was removed. Build concurrency was changed to serialize package commits. Latest validation run #425 is queued at commit `29a5f51657eea5c82d8f04afdc6dd9b73364529c`.
 - Task 6 browser/device acceptance remains pending; no browser runtime/local checkout was available during this pass. Matcap rasterization processes the stored painted cookie, not a camera-dependent UV bake of the live shader.
 - Next: inspect run #425, fix any build errors, then perform desktop/mobile browser-smoke and interactive acceptance. See `DEBUG_TROUBLESHOOTING.md` for exact details.
+
+
+## 2026-12-04 — GPT-6 — id `LOG-2026-12-04-GPT6-TASKS-1-6-VERIFY`
+
+- Workflow #428 passed TypeScript diagnostics, Vite build, self-host sync, package validation and artifact upload. Generated output commit: `7b7b0b2f5c2b6a3dd98c8fb18a27d531373a6389`.
+- Workflow #430 passed after the serial-build/stale-source guard was corrected to ignore generated `self-host/public/` output. Final sync commit: `9c86e763ff5206a46673fe88708eb453716a3b69`. Artifact `VUE_3D_Canvas_SelfHost` ID `15792985471` was uploaded.
+- TypeScript fixes from #425/#426: XBlend layer schema now includes `uvChannel`; Tear rasterization samples the blue channel correctly; duplicate mask panel JSX props were removed. The corrected source then passed #428.
+- No new branches were created; only `main` and the two historical November AI branches remain. Existing draft PRs were left untouched.
+- Tasks 1–5 are implementation- and CI/package-verified. Task 6 still requires desktop and mobile browser screenshots and interactive acceptance. Matcap rasterization is for the stored painted cookie, not a live view-dependent shader UV bake; Mix remains limited to adjacent colour-only layers.
+- Next: complete browser-smoke and interactive checks, then record results in `DEBUG_TROUBLESHOOTING.md`.
