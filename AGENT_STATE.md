@@ -1,4 +1,4 @@
-> Current handover pointer — 2026-12-04: tasks 1–5 have source implementations on main; task 6 browser/device acceptance and latest CI run #425 are pending. Read the CURRENT ACTIVE HANDOVER in AGENTS.md and the single log DEBUG_TROUBLESHOOTING.md before work.
+> Current handover pointer — 2026-12-04: tasks 1–5 are implemented and CI/package-verified by workflows #428 and #430; generated self-host output is synced at `9c86e763`. Task 6 desktop/mobile interactive acceptance remains pending. Read the CURRENT ACTIVE HANDOVER in AGENTS.md and the single log DEBUG_TROUBLESHOOTING.md before work.
 
 # AGENT_STATE.md - VUE 3D Canvas Architecture & Fast Tracking Ledger
 
