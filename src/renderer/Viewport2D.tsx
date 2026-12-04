@@ -1086,7 +1086,14 @@ export const Viewport2D: React.FC<Viewport2DProps> = ({
         )}
       </HorizontalScrollRail>
 
-      {/* Zoom is managed in the UV N-panel; touch navigation remains available in the main toolbar. */}
+      {/* Touch navigation remains separate from the N-panel's canvas zoom controls. */}
+      {onToggleTouchNav && (
+        <div className="absolute top-2 right-2 z-30">
+          <button onClick={onToggleTouchNav} className={`px-2 py-1 rounded border text-[10px] font-medium flex items-center gap-1 ${touchNavEnabled ? 'bg-[#3d7fb8] text-white border-[#5ca2db]' : 'bg-[#2a2a2a]/95 text-[#aaa] border-[#444]'}`} title="Toggle Android / Tablet Touch Navigation">
+            <Smartphone className="w-3.5 h-3.5" /><span>Touch Nav</span>
+          </button>
+        </div>
+      )}
       {/* Main 2D Canvas Container with Pan & Zoom Transform */}
       <div 
         style={{
@@ -1195,6 +1202,10 @@ export const Viewport2D: React.FC<Viewport2DProps> = ({
         onChangeSculptStrength={setSculptStrength}
         xrayVertexCount={selectedVertices ? selectedVertices.size : 0}
         selectedVertexIndices={selectedVertices}
+        zoom={zoom}
+        onZoomChange={setZoom}
+        onResetView={handleResetZoomPan}
+        onFitView={handleFitToView}
         showUVOverlay={showUVOverlay}
         onToggleUVOverlay={() => setShowUVOverlay(value => !value)}
         uvOverlayOpacity={uvOverlayOpacity}
