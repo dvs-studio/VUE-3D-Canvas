@@ -1,8 +1,28 @@
 # AGENTS.md - VUE 3D Canvas Developer Handover
 
+## CONTINUE FROM HERE — 2026-12-04 — Archive reconciliation — LOG-2026-12-04-GPT6-ARCHIVE-RECONCILIATION
+
+**This is the newest authoritative handover.** The 2026-12-02 Grok partial source pass was followed by a successful self-host workflow and sync commit; it is no longer accurate to describe that pass as source-only or to request the same host sync again.
+
+**Verified live repository history:** GitHub Actions workflow run #405 passed on 2026-12-02, including TypeScript diagnostics, Vite build, self-host synchronization, package validation and artifact upload. The generated-output commit is eb3d2bae2e90eb0439f90c2f98ea4fc1ec42e31f; artifact VUE_3D_Canvas_SelfHost was uploaded. See https://github.com/dvs-studio/VUE-3D-Canvas/actions/runs/46835454988.
+
+**Archive reconciliation completed in this pass:** the four coordinated Asset Gallery source files were integrated; all six supplied JPEGs were added under both their stable triplanar preset names and their original integration names. The existing IndexedDB gallery remains canonical; bundled assets are registered once and missing previews can fall back to their original blobs. The separate Grok App Builder workspace is preserved under .Grok/; its instructions and package are not part of the VUE app and must not be copied into the VUE project root.
+
+**Fresh build verification:** reconciliation workflow run #4 completed TypeScript diagnostics and npm run host:sync, then validated the self-host page, the vue3d-base-tile-scale-v4 marker, and all 12 texture files. Current generated bundle(s): index-CRCsd5mY.js. Run: https://github.com/dvs-studio/VUE-3D-Canvas/actions/runs/47236595462. CI is build verification, not manual visual/device acceptance.
+
+**Continue in this order:** (1) accordion UV N-panel in both UV layouts and remove duplicate zoom/Smart UV controls; (2) combo-view pointer/touch drag handle with nonzero minimum pane widths; (3) Rasterize special layers to colour paint with undo restoration; (4) combine Displacement/Normal commands without repeating greyscale conversion; (5) finish the adjacent-layer Mask Normal/Mix rules while preserving the 2D veil. Then run the focused manual acceptance pass. Do not redo the already-landed 2D subdivision decoupling, eraser restack/jump handling, Base Layer scale, Matcap coverage-only dabs, Pattern Craft alpha protection, triplanar mixer safeguards, undo metadata, or 3D selection feedback.
+
+**Do not copy archived dist/ or self-host/public/ output over the live build.** Those archive bundles differ in size/hash from the validated main-branch bundle; this pass generated a fresh package from source.
+
+
+
 ## CONTINUE FROM HERE — 2026-12-02 — Grok-Partial — `LOG-2026-12-02-GROK-PARTIAL`
 
-**Stop is incomplete. `npm run host:sync` was not run. Do not quote the workflow this push starts, and do not quote November runs, as proof of this pass.**
+**Stop is incomplete. Texture integration and a local `npm run host:sync` are in this push. If GitHub Actions then commits `chore(self-host): sync generated painter output [skip ci]`, that later commit is the packed page. Do not quote November runs.**
+
+**Texture pack (this pass):** the six supplied JPEGs are in `public/textures/triplanar/` (stable names the triplanar presets already use) and `public/textures/integration/` (original filenames). Startup imports them once into the canonical gallery as `bundled` surface textures. Cards fall back to the original blob when a thumbnail is missing. Local bundle before CI: `self-host/public/assets/index--Lvjt36Z.js`. Marker in that bundle: `vue3d-base-tile-scale-v4`.
+
+**Still to do after this push:** accordion N-panel, split drag handle, Rasterize command, Displacement/Normal submenu, mask Normal/Mix rules. Then another host sync if those land.
 
 This block wins over the 2026-11-30 `CONTINUE FROM HERE` and older PIN text. Items 1 and 2 stay landed. Do not redo them.
 

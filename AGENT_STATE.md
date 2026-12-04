@@ -1,3 +1,5 @@
+> Current handover pointer — 2026-12-04: read AGENTS.md first. Its 2026-12-04 archive-reconciliation block supersedes older dated PINs and self-host status in this historical architecture ledger. CI verification is recorded in CONVERSATION_LOG.md; manual visual/device acceptance remains separate.
+
 # AGENT_STATE.md - VUE 3D Canvas Architecture & Fast Tracking Ledger
 
 ## PIN — read only this far

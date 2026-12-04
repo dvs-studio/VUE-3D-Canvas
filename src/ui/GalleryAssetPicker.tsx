@@ -4,8 +4,9 @@ import {
   GalleryAssetCategory,
   GalleryAssetSummary,
   getGalleryOriginal,
-  getGalleryThumbnail,
+  getGalleryPreviewBlob,
   listGalleryAssets,
+  ensureBundledSurfaceTextures,
 } from '../tools/assetGallery';
 
 export interface GalleryAssetPick {
@@ -53,11 +54,12 @@ export const GalleryAssetPicker: React.FC<GalleryAssetPickerProps> = ({
     let active = true;
     const load = async () => {
       try {
+        await ensureBundledSurfaceTextures().catch(() => undefined);
         const all = await listGalleryAssets();
         const rows = all.filter(asset => asset.categories.some(category => categories.includes(category)));
         const urls: Record<string, string> = {};
         for (const asset of rows) {
-          const blob = await getGalleryThumbnail(asset.id);
+          const blob = await getGalleryPreviewBlob(asset.id);
           if (!active) { Object.values(urls).forEach(url => URL.revokeObjectURL(url)); return; }
           if (blob) urls[asset.id] = URL.createObjectURL(blob);
         }
@@ -116,7 +118,16 @@ export const GalleryAssetPicker: React.FC<GalleryAssetPickerProps> = ({
                 <button key={asset.id} type="button" disabled={busyId !== null} onClick={() => void choose(asset)} title={asset.name}
                   className="group relative min-w-0 overflow-visible rounded border border-[#494949] bg-[#1d1d1d] text-left hover:border-[#80b9e8] disabled:opacity-50">
                   <span className="flex aspect-square items-center justify-center overflow-hidden rounded bg-[linear-gradient(45deg,#333_25%,transparent_25%,transparent_75%,#333_75%),linear-gradient(45deg,#333_25%,#252525_25%,#252525_75%,#333_75%)] bg-[length:12px_12px] bg-[position:0_0,6px_6px]">
-                    {thumbnailUrls[asset.id] ? <img src={thumbnailUrls[asset.id]} alt="" className="h-full w-full object-contain" loading="lazy" /> : <span className="text-[8px] text-[#777]">…</span>}
+                    {thumbnailUrls[asset.id] ? <img src={thumbnailUrls[asset.id]} alt="" className="h-full w-full object-contain" loading="lazy" onError={() => {
+                      void getGalleryOriginal(asset.id).then(original => {
+                        if (!original) return;
+                        const url = URL.createObjectURL(original);
+                        setThumbnailUrls(current => {
+                          if (current[asset.id]) URL.revokeObjectURL(current[asset.id]);
+                          return { ...current, [asset.id]: url };
+                        });
+                      });
+                    }} /> : <span className="text-[8px] text-[#777]">Preview</span>}
                   </span>
                   <span className="block truncate px-1 py-0.5 text-[8px] text-[#bbb]">{busyId === asset.id ? 'Loading…' : asset.name}</span>
                   {imageMode && thumbnailUrls[asset.id] && (

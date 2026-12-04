@@ -7,7 +7,9 @@ import {
   GalleryAssetSummary,
   importGalleryFiles,
   listGalleryAssets,
-  getGalleryThumbnail,
+  getGalleryPreviewBlob,
+  getGalleryOriginal,
+  ensureBundledSurfaceTextures,
 } from '../tools/assetGallery';
 import { chooseExternalAssetFolder } from '../tools/externalAssetLibrary';
 
@@ -34,27 +36,39 @@ export const AssetGalleryModule: React.FC<AssetGalleryModuleProps> = ({ onAssetS
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const refresh = useCallback(async () => {
+    await ensureBundledSurfaceTextures().catch(() => undefined);
     const rows = await listGalleryAssets();
     setAssets(rows);
     const nextUrls: Record<string, string> = {};
     for (const asset of rows) {
-      const blob = await getGalleryThumbnail(asset.id);
+      const blob = await getGalleryPreviewBlob(asset.id);
       if (blob) nextUrls[asset.id] = URL.createObjectURL(blob);
     }
     setThumbnailUrls(nextUrls);
     setSelectedId(current => current && rows.some(row => row.id === current) ? current : rows[0]?.id || null);
   }, []);
 
+  const repairPreview = useCallback(async (id: string) => {
+    const original = await getGalleryOriginal(id);
+    if (!original) return;
+    const url = URL.createObjectURL(original);
+    setThumbnailUrls(current => {
+      if (current[id]) URL.revokeObjectURL(current[id]);
+      return { ...current, [id]: url };
+    });
+  }, []);
+
   useEffect(() => {
     let active = true;
     const load = async () => {
       try {
+        await ensureBundledSurfaceTextures().catch(() => undefined);
         const rows = await listGalleryAssets();
         if (!active) return;
         setAssets(rows);
         const nextUrls: Record<string, string> = {};
         for (const asset of rows) {
-          const blob = await getGalleryThumbnail(asset.id);
+          const blob = await getGalleryPreviewBlob(asset.id);
           if (!active) {
             Object.values(nextUrls).forEach(url => URL.revokeObjectURL(url));
             return;
@@ -214,7 +228,7 @@ export const AssetGalleryModule: React.FC<AssetGalleryModuleProps> = ({ onAssetS
               {visibleAssets.map(asset => (
                 <button key={asset.id} type="button" onClick={() => { setSelectedId(asset.id); onAssetSelected?.(asset); }} className={`min-w-0 overflow-hidden rounded border text-left ${selectedId === asset.id ? 'border-[#80b9e8] bg-[#354b5e]' : 'border-[#454545] bg-[#222] hover:border-[#777]'}`}>
                   <div className="flex aspect-square items-center justify-center overflow-hidden bg-[linear-gradient(45deg,#333_25%,transparent_25%,transparent_75%,#333_75%),linear-gradient(45deg,#333_25%,#252525_25%,#252525_75%,#333_75%)] bg-[length:16px_16px] bg-[position:0_0,8px_8px]">
-                    {thumbnailUrls[asset.id] ? <img src={thumbnailUrls[asset.id]} alt="" className="h-full w-full object-contain" loading="lazy" /> : <span className="text-[10px] text-[#888]">Preview</span>}
+                    {thumbnailUrls[asset.id] ? <img src={thumbnailUrls[asset.id]} alt="" className="h-full w-full object-contain" loading="lazy" onError={() => { void repairPreview(asset.id); }} /> : <span className="text-[10px] text-[#888]">Preview</span>}
                   </div>
                   <div className="truncate px-1.5 py-1 text-[10px]">{asset.name}</div>
                 </button>
@@ -232,8 +246,8 @@ export const AssetGalleryModule: React.FC<AssetGalleryModuleProps> = ({ onAssetS
           <div className="mb-2 text-[11px] font-semibold text-[#eee]">Asset details</div>
           <div className="flex h-20 w-full items-center justify-center overflow-hidden rounded border border-[#454545] bg-[#1b1b1b]">
             {selectedAsset && thumbnailUrls[selectedAsset.id]
-              ? <img src={thumbnailUrls[selectedAsset.id]} alt={selectedAsset.name} className="h-full w-full object-contain" />
-              : <span className="text-[10px] text-[#777]">Select an image</span>}
+              ? <img src={thumbnailUrls[selectedAsset.id]} alt={selectedAsset.name} className="h-full w-full object-contain" onError={() => { void repairPreview(selectedAsset.id); }} />
+              : <span className="text-[10px] text-[#777]">{selectedAsset ? 'Preview' : 'Select an image'}</span>}
           </div>
           {selectedAsset ? (
             <div className="mt-2 min-h-0 space-y-1 overflow-y-auto text-[10px]">

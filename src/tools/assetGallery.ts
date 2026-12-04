@@ -304,6 +304,64 @@ export async function getGalleryOriginal(id: string): Promise<Blob | null> {
   }
 }
 
+/** Thumbnail when it exists, otherwise the stored original. Never invents a picture. */
+export async function getGalleryPreviewBlob(id: string): Promise<Blob | null> {
+  const thumb = await getGalleryThumbnail(id);
+  if (thumb && thumb.size > 0) return thumb;
+  return getGalleryOriginal(id);
+}
+
+const BUNDLED_SURFACE_TEXTURES: ReadonlyArray<{ file: string; originalName: string }> = [
+  { file: 'Autumn_Leaf_Veins.jpg', originalName: 'Autumn_leaf_vein_texture_65225ba8_2K.jpg' },
+  { file: 'Brown_Animal_Fur.jpg', originalName: 'Brown_animal_fur_texture_b9d00831_2K.jpg' },
+  { file: 'Lush_Lawn_Grass.jpg', originalName: 'Lush_green_lawn_grass_texture_ee1f2d6f_2K.jpg' },
+  { file: 'Rust_Patina_Metal.jpg', originalName: 'Rusty_metal_texture_map_d5c8178c_2K.jpg' },
+  { file: 'Dark_Walnut_Grain.jpg', originalName: 'Seamless_dark_walnut_wood_texture_0ed652c3_2K.jpg' },
+  { file: 'Weathered_Wood_Planks.jpg', originalName: 'Weathered_wood_texture_map_9de0f19a_2K.jpg' },
+];
+
+let bundledSurfacePromise: Promise<void> | null = null;
+
+/** Idempotent import of the six supplied surface JPEGs into the canonical gallery. */
+export function ensureBundledSurfaceTextures(): Promise<void> {
+  if (!bundledSurfacePromise) bundledSurfacePromise = importBundledSurfaceTextures().catch(error => {
+    bundledSurfacePromise = null;
+    throw error;
+  });
+  return bundledSurfacePromise;
+}
+
+async function importBundledSurfaceTextures(): Promise<void> {
+  const db = await openGalleryDb();
+  let existingPaths: string[];
+  try {
+    const tx = db.transaction(ASSET_GALLERY_STORE, 'readonly');
+    const rows = await requestResult(tx.objectStore(ASSET_GALLERY_STORE).getAll(), 'Could not read gallery assets.') as GalleryAssetSummary[];
+    await transactionDone(tx);
+    existingPaths = rows.map(row => row.sourcePath || '');
+  } finally {
+    db.close();
+  }
+  const pending: File[] = [];
+  const base = import.meta.env.BASE_URL || './';
+  for (const item of BUNDLED_SURFACE_TEXTURES) {
+    const sourcePath = `textures/triplanar/${item.file}`;
+    if (existingPaths.includes(sourcePath)) continue;
+    const response = await fetch(`${base}${sourcePath}`);
+    if (!response.ok) continue;
+    const blob = await response.blob();
+    pending.push(new File([blob], item.originalName, { type: blob.type || 'image/jpeg' }));
+  }
+  if (!pending.length) return;
+  await importGalleryFiles(pending, ['surface-texture'], {
+    source: 'bundled',
+    sourcePathForFile: file => {
+      const item = BUNDLED_SURFACE_TEXTURES.find(entry => entry.originalName === file.name);
+      return item ? `textures/triplanar/${item.file}` : undefined;
+    },
+  });
+}
+
 export async function updateGalleryAssetCategories(
   id: string,
   categories: GalleryAssetCategory[],

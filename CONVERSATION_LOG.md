@@ -783,3 +783,34 @@ Not done: accordion N-panel, split drag handle, Rasterize command, Displacement/
 Resume from the top of `AGENTS.md` (`CONTINUE FROM HERE — 2026-12-02`).
 
 **Session end timestamp:** 2026-12-02 08:45 WAT. Resume from this entry.
+
+## 2026-12-02 — Grok-Partial — id `LOG-2026-12-02-GROK-TEXTURE`
+
+Follows `LOG-2026-12-02-GROK-PARTIAL`. Append only.
+
+The six JPEGs from `Texture integration.zip` are in the repo, not invented:
+
+- `public/textures/triplanar/` uses the names the triplanar presets already request.
+- `public/textures/integration/` keeps the original filenames.
+- `ensureBundledSurfaceTextures` imports them once into the existing gallery store. Thumbnails stay separate. A missing thumbnail is replaced from the original blob.
+
+Local `npm run host:sync` produced `self-host/public/assets/index--Lvjt36Z.js` and inlined it. The page contains `vue3d-base-tile-scale-v4` and `Autumn_Leaf_Veins.jpg`. TypeScript `npm run lint` passed. If Actions commits a later sync, use that commit as the packed page.
+
+Still open: accordion N-panel, split drag handle, Rasterize, one Displacement/Normal submenu, mask Normal/Mix.
+
+**Session end timestamp:** 2026-12-02 09:10 WAT. Resume from this entry.
+
+
+## 2026-12-04 — GPT-6 — id LOG-2026-12-04-GPT6-ARCHIVE-RECONCILIATION
+
+Reconciled the uploaded grok-workspace.zip against the live dvs-studio/VUE-3D-Canvas main branch rather than replacing the repository wholesale.
+
+- Preserved the non-VUE Grok App Builder workspace in .Grok/, including its root AGENTS.md, .grok skill/reference library, application source, scripts, server, migrations, configuration and the original texture-pack attachment. The VUE project tree was excluded from this sidecar extraction.
+- Compared the VUE project folder with main. Most tracked VUE source, implementation notes and reference documentation already matched. The useful source delta was a coordinated update to src/tools/assetGallery.ts, src/tools/triplanarTextureCatalog.ts, src/ui/AssetGalleryModule.tsx and src/ui/GalleryAssetPicker.tsx.
+- Added the six supplied JPEGs under public/textures/triplanar/ using preset-stable names and public/textures/integration/ using the original filenames. Stable/original pairs were checked byte-for-byte. The existing IndexedDB gallery remains the single canonical store; the update imports bundled surfaces once and repairs missing previews from original blobs.
+- Carried forward the archive's December 2 AGENTS.md and CONVERSATION_LOG.md additions, then superseded their stale not-host-synced wording with current evidence. Workflow #405 passed on December 2 and its self-host sync commit is eb3d2bae2e90eb0439f90c2f98ea4fc1ec42e31f.
+- Deliberately did not copy archived dist/ or self-host/public/ build output: those generated bundles differ from the live main-branch output. A fresh source build and host sync were run in reconciliation workflow #4; TypeScript diagnostics, the file/http self-host package checks, the Base Layer marker and all twelve public texture files passed. Generated bundle(s): index-CRCsd5mY.js. Run: https://github.com/dvs-studio/VUE-3D-Canvas/actions/runs/47236595462.
+- No manual visual or device acceptance was performed. Next engineering tasks remain the UV N-panel accordion, split-view drag handle, Rasterize special-layer command, unified Displacement/Normal menu and adjacent-layer Mask Normal/Mix semantics.
+
+This is a reconciliation/build record, not a claim that the remaining product backlog is complete.
+
