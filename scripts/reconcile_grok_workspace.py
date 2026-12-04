@@ -62,7 +62,7 @@ def extract():
                 is_source = str(relative) in selected_sources
                 is_texture = (
                     len(relative.parts) == 4
-                    and PurePosixPath(*relative.parts[:2]) in TEXTURE_DIRS
+                    and PurePosixPath(*relative.parts[:3]) in TEXTURE_DIRS
                     and relative.suffix.lower() in {".jpg", ".jpeg"}
                 )
                 is_doc = str(relative) in {"AGENTS.md", "CONVERSATION_LOG.md"}
