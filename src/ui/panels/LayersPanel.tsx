@@ -78,6 +78,7 @@ interface LayersPanelProps {
   onOpenLayerSettings?: (layerId: string) => void;
   onImportTexture?: () => void;
   onBakeTextureFill?: (layerId: string) => void;
+  onRasterizeLayer?: (layerId: string) => void;
   onOpenBaseLayerSettings?: () => void;
   onResetBaseLayerSettings?: () => void;
 }
@@ -138,6 +139,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
   onOpenLayerSettings,
   onImportTexture,
   onBakeTextureFill,
+  onRasterizeLayer,
   onOpenBaseLayerSettings,
   onResetBaseLayerSettings,
 }) => {
@@ -374,6 +376,14 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
                   )}
                 </div>
               </div>
+
+              {(layer.isTextureFill || layer.layerRole === 'mask' || layer.layerRole === 'tear' || layer.layerRole === 'matcap') && onRasterizeLayer && (
+                <button type="button" onClick={(event) => { event.stopPropagation(); onRasterizeLayer(layer.id); }}
+                  className="px-1.5 py-0.5 bg-[#252525] hover:bg-[#3d7fb8] text-[#c8d8e8] rounded text-[9px] font-bold border border-[#55718a]/60"
+                  title="Bake this special layer into ordinary colour paint with undo restoration">
+                  Rasterize
+                </button>
+              )}
 
               {/* Bake Texture Fill button */}
               {layer.isTextureFill && onBakeTextureFill && (

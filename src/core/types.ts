@@ -281,9 +281,22 @@ export interface UndoSnapshot {
   id: string;
   timestamp: number;
   description: string;
+  /** Runtime references let undo restore removed/reordered special layers without serialising canvases. */
+  layerRefs?: Layer[];
+  layerOrder?: string[];
   layerData: {
     id: string;
     imageData: ImageData;
+    visible?: boolean;
+    opacity?: number;
+    blendMode?: BlendMode;
+    locked?: boolean;
+    groupId?: string;
+    isGroup?: boolean;
+    collapsed?: boolean;
+    uvChannel?: string;
+    tearStackDepth?: number;
+    isBaseLayer?: boolean;
     name?: string;
     channel?: Layer['channel'];
     layerRole?: Layer['layerRole'];

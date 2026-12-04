@@ -94,6 +94,16 @@ export class UndoRingBuffer {
       return {
         id: layer.id,
         imageData: copyData,
+        visible: layer.visible,
+        opacity: layer.opacity,
+        blendMode: layer.blendMode,
+        locked: layer.locked,
+        groupId: layer.groupId,
+        isGroup: layer.isGroup,
+        collapsed: layer.collapsed,
+        uvChannel: layer.uvChannel,
+        tearStackDepth: layer.tearStackDepth,
+        isBaseLayer: layer.isBaseLayer,
         name: layer.name,
         channel: layer.channel,
         layerRole: layer.layerRole,
@@ -109,6 +119,8 @@ export class UndoRingBuffer {
       id: `state_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`,
       timestamp: Date.now(),
       description,
+      layerRefs: [...layers],
+      layerOrder: layers.map(layer => layer.id),
       layerData,
     };
 
@@ -174,10 +186,30 @@ export class UndoRingBuffer {
   }
 
   private applySnapshotToLayers(snapshot: UndoSnapshot, layers: Layer[]) {
+    // Restore the exact layer instances and order first. This also brings back
+    // special layers hidden/replaced by Rasterize, while keeping their canvas
+    // references stable for the pixel snapshots below.
+    if (snapshot.layerRefs) {
+      layers.splice(0, layers.length, ...snapshot.layerRefs);
+    } else if (snapshot.layerOrder) {
+      const byId = new Map(layers.map(layer => [layer.id, layer]));
+      const ordered = snapshot.layerOrder.map(id => byId.get(id)).filter((layer): layer is Layer => !!layer);
+      if (ordered.length) layers.splice(0, layers.length, ...ordered);
+    }
     snapshot.layerData.forEach(sd => {
       const targetLayer = layers.find(l => l.id === sd.id);
       if (targetLayer) {
         targetLayer.ctx.putImageData(sd.imageData, 0, 0);
+        if (sd.visible !== undefined) targetLayer.visible = sd.visible;
+        if (sd.opacity !== undefined) targetLayer.opacity = sd.opacity;
+        if (sd.blendMode !== undefined) targetLayer.blendMode = sd.blendMode;
+        if (sd.locked !== undefined) targetLayer.locked = sd.locked;
+        if ('groupId' in sd) targetLayer.groupId = sd.groupId;
+        if (sd.isGroup !== undefined) targetLayer.isGroup = sd.isGroup;
+        if (sd.collapsed !== undefined) targetLayer.collapsed = sd.collapsed;
+        if ('uvChannel' in sd) targetLayer.uvChannel = sd.uvChannel;
+        if ('tearStackDepth' in sd) targetLayer.tearStackDepth = sd.tearStackDepth;
+        if ('isBaseLayer' in sd) targetLayer.isBaseLayer = sd.isBaseLayer;
         if (sd.name !== undefined) targetLayer.name = sd.name;
         if (sd.channel !== undefined) targetLayer.channel = sd.channel;
         if ('layerRole' in sd) targetLayer.layerRole = sd.layerRole;

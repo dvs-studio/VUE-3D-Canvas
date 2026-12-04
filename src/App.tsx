@@ -814,12 +814,22 @@ export default function App() {
   // Undo / Redo Handlers
   const handleUndo = () => {
     if (undoBuffer.undo(layers)) {
+      setLayers([...layers]);
+      const activeStillExists = layers.some(layer => layer.id === activeLayerId);
+      if (!activeStillExists && layers.length) setActiveLayerId(layers[layers.length - 1].id);
+      setMaskEditLayerId(current => current && layers.some(layer => layer.id === current && layer.layerRole === 'mask') ? current : null);
+      setMaskDiagnosticLayerId(current => current && layers.some(layer => layer.id === current && layer.layerRole === 'mask') ? current : null);
       notifyTextureUpdated();
     }
   };
 
   const handleRedo = () => {
     if (undoBuffer.redo(layers)) {
+      setLayers([...layers]);
+      const activeStillExists = layers.some(layer => layer.id === activeLayerId);
+      if (!activeStillExists && layers.length) setActiveLayerId(layers[layers.length - 1].id);
+      setMaskEditLayerId(current => current && layers.some(layer => layer.id === current && layer.layerRole === 'mask') ? current : null);
+      setMaskDiagnosticLayerId(current => current && layers.some(layer => layer.id === current && layer.layerRole === 'mask') ? current : null);
       notifyTextureUpdated();
     }
   };
@@ -1995,15 +2005,268 @@ export default function App() {
   };
 
   const handleBakeTextureFill = async (layerId: string) => {
-    const layer = layers.find(l => l.id === layerId);
+    const layer = layers.find(item => item.id === layerId);
     if (!layer || !layer.isTextureFill || !layer.textureFillConfig) return;
-
-    await FillSuite.applyMaterialTextureFill(layer.ctx, layer.textureFillConfig, layer.opacity, activeGeometry, activeGeometry.userData?.uvChannels?.[activeUVChannel] as Float32Array | undefined);
+    const uvChannel = layer.uvChannel || activeUVChannel;
+    const uvArray = activeGeometry.userData?.uvChannels?.[uvChannel] as Float32Array | undefined;
+    await FillSuite.applyMaterialTextureFill(layer.ctx, layer.textureFillConfig, layer.opacity, activeGeometry, uvArray);
     layer.isTextureFill = false;
     layer.textureFillConfig = undefined;
-
+    layer.opacity = 100;
+    layer.pbrSettings = { ...(layer.pbrSettings || {} as any), colorOn: true, colorInfluence: 1 };
     setLayers([...layers]);
     undoBuffer.pushState(`Bake Texture Fill (${layer.name})`, layers);
+    notifyTextureUpdated();
+  };
+
+  const handleRasterizeLayer = async (layerId: string) => {
+    const layer = layers.find(item => item.id === layerId);
+    if (!layer || layer.isBaseLayer) return;
+
+    if (layer.isTextureFill && layer.textureFillConfig) {
+      await handleBakeTextureFill(layerId);
+      return;
+    }
+
+    if (layer.layerRole === 'mask') {
+      const maskIndex = layers.findIndex(item => item.id === layer.id);
+      const lower = layers[maskIndex - 1];
+      if (!lower || lower.id !== layer.maskTargetLayerId || lower.isGroup || lower.isBaseLayer) {
+        console.warn('Rasterize Mask requires its linked paint layer directly below it.');
+        return;
+      }
+      const isVisible = (item: Layer) => item.visible && (!item.groupId || layers.find(parent => parent.id === item.groupId)?.visible !== false);
+      if ((layer.maskMode ?? 'normal') === 'mix') {
+        const upper = layers[maskIndex + 1];
+        const isPaintLayer = (item?: Layer) => !!item && !item.isGroup && !item.isBaseLayer && item.layerRole !== 'mask' && item.layerRole !== 'tear' && item.channel === 'color';
+        const hasUnsupportedMaps = (item: Layer) => {
+          const pbr = item.pbrSettings || ({} as any);
+          return item.channel !== 'color' || !!pbr.bumpOn || !!pbr.normalLock || !!pbr.emissionOn || !!pbr.reflectionOn;
+        };
+        if (!isPaintLayer(lower) || !isPaintLayer(upper) || hasUnsupportedMaps(lower) || hasUnsupportedMaps(upper)) {
+          console.warn('Rasterize Mask Mix requires two adjacent colour-only paint layers; the mask and inputs were preserved.');
+          return;
+        }
+        const size = Math.max(lower.canvas.width, lower.canvas.height, upper.canvas.width, upper.canvas.height, layer.canvas.width, layer.canvas.height);
+        const maskCanvas = document.createElement('canvas');
+        const lowerCanvas = document.createElement('canvas');
+        const upperCanvas = document.createElement('canvas');
+        for (const canvas of [maskCanvas, lowerCanvas, upperCanvas]) { canvas.width = size; canvas.height = size; }
+        const maskCtx = maskCanvas.getContext('2d')!;
+        const lowerCtx = lowerCanvas.getContext('2d')!;
+        const upperCtx = upperCanvas.getContext('2d')!;
+        maskCtx.drawImage(layer.canvas, 0, 0, size, size);
+        lowerCtx.drawImage(lower.canvas, 0, 0, size, size);
+        upperCtx.drawImage(upper.canvas, 0, 0, size, size);
+        const mp = maskCtx.getImageData(0, 0, size, size).data;
+        const lp = lowerCtx.getImageData(0, 0, size, size).data;
+        const up = upperCtx.getImageData(0, 0, size, size).data;
+        const outputCanvas = document.createElement('canvas');
+        outputCanvas.width = size; outputCanvas.height = size;
+        const outputCtx = outputCanvas.getContext('2d')!;
+        const output = outputCtx.createImageData(size, size);
+        const maskOpacity = isVisible(layer) ? Math.max(0, Math.min(1, layer.opacity / 100)) : 0;
+        const sourceAlpha = (item: Layer) => isVisible(item) ? Math.max(0, Math.min(1, item.opacity / 100)) * Math.max(0, Math.min(1, item.pbrSettings?.colorInfluence ?? 1)) : 0;
+        const lowerOpacity = sourceAlpha(lower);
+        const upperOpacity = sourceAlpha(upper);
+        for (let i = 0; i < output.data.length; i += 4) {
+          const influence = (mp[i + 3] / 255) * maskOpacity;
+          const luma = (0.299 * mp[i] + 0.587 * mp[i + 1] + 0.114 * mp[i + 2]) / 255;
+          const upperWeight = 1 - (1 - luma) * influence;
+          const la = (lp[i + 3] / 255) * lowerOpacity;
+          const ua = (up[i + 3] / 255) * upperOpacity;
+          const alpha = la * (1 - upperWeight) + ua * upperWeight;
+          const red = lp[i] * la * (1 - upperWeight) + up[i] * ua * upperWeight;
+          const green = lp[i + 1] * la * (1 - upperWeight) + up[i + 1] * ua * upperWeight;
+          const blue = lp[i + 2] * la * (1 - upperWeight) + up[i + 2] * ua * upperWeight;
+          output.data[i] = alpha > 0 ? Math.round(red / alpha) : 0;
+          output.data[i + 1] = alpha > 0 ? Math.round(green / alpha) : 0;
+          output.data[i + 2] = alpha > 0 ? Math.round(blue / alpha) : 0;
+          output.data[i + 3] = Math.round(alpha * 255);
+        }
+        outputCtx.putImageData(output, 0, 0);
+        layer.canvas.width = size; layer.canvas.height = size;
+        layer.ctx = layer.canvas.getContext('2d')!;
+        layer.ctx.clearRect(0, 0, size, size);
+        layer.ctx.drawImage(outputCanvas, 0, 0);
+        layer.name = `${lower.name} + ${upper.name} (Rasterized Mix)`;
+        layer.channel = 'color';
+        layer.layerRole = undefined;
+        layer.maskTargetLayerId = undefined;
+        layer.maskMode = undefined;
+        layer.tearStackDepth = undefined;
+        layer.isTextureFill = false;
+        layer.textureFillConfig = undefined;
+        layer.opacity = 100;
+        layer.blendMode = 'normal';
+        layer.groupId = lower.groupId;
+        layer.pbrSettings = { ...(lower.pbrSettings || {} as any), colorOn: true, colorInfluence: 1, bumpOn: false, normalLock: false, emissionOn: false, reflectionOn: false };
+        lower.visible = false;
+        upper.visible = false;
+      } else {
+        const maskCanvas = document.createElement('canvas');
+        maskCanvas.width = lower.canvas.width;
+        maskCanvas.height = lower.canvas.height;
+        const maskCtx = maskCanvas.getContext('2d')!;
+        maskCtx.drawImage(layer.canvas, 0, 0, maskCanvas.width, maskCanvas.height);
+        const maskPixels = maskCtx.getImageData(0, 0, maskCanvas.width, maskCanvas.height).data;
+        const targetImage = lower.ctx.getImageData(0, 0, lower.canvas.width, lower.canvas.height);
+        const influence = isVisible(layer) ? Math.max(0, Math.min(1, layer.opacity / 100)) : 0;
+        for (let y = 0; y < lower.canvas.height; y++) {
+          const my = Math.min(maskCanvas.height - 1, Math.floor(y * maskCanvas.height / lower.canvas.height));
+          for (let x = 0; x < lower.canvas.width; x++) {
+            const mi = (my * maskCanvas.width + Math.min(maskCanvas.width - 1, Math.floor(x * maskCanvas.width / lower.canvas.width))) * 4;
+            const ti = (y * lower.canvas.width + x) * 4;
+            const luma = (0.299 * maskPixels[mi] + 0.587 * maskPixels[mi + 1] + 0.114 * maskPixels[mi + 2]) / 255;
+            const coverage = 1 - (1 - luma) * (maskPixels[mi + 3] / 255) * influence;
+            targetImage.data[ti + 3] = Math.round(targetImage.data[ti + 3] * coverage);
+          }
+        }
+        const size = Math.max(lower.canvas.width, lower.canvas.height);
+        const bakedCanvas = document.createElement('canvas');
+        bakedCanvas.width = lower.canvas.width; bakedCanvas.height = lower.canvas.height;
+        bakedCanvas.getContext('2d')!.putImageData(targetImage, 0, 0);
+        layer.canvas.width = bakedCanvas.width; layer.canvas.height = bakedCanvas.height;
+        layer.ctx = layer.canvas.getContext('2d')!;
+        layer.ctx.clearRect(0, 0, layer.canvas.width, layer.canvas.height);
+        layer.ctx.drawImage(bakedCanvas, 0, 0);
+        layer.name = `${lower.name} (Rasterized Mask)`;
+        layer.channel = lower.channel;
+        layer.layerRole = undefined;
+        layer.maskTargetLayerId = undefined;
+        layer.maskMode = undefined;
+        layer.tearStackDepth = undefined;
+        layer.isTextureFill = false;
+        layer.textureFillConfig = undefined;
+        layer.opacity = lower.opacity;
+        layer.blendMode = lower.blendMode;
+        layer.groupId = lower.groupId;
+        layer.pbrSettings = lower.pbrSettings ? { ...lower.pbrSettings } : undefined;
+        layer.visible = lower.visible && layer.visible;
+        lower.visible = false;
+      }
+    } else if (layer.layerRole === 'tear') {
+      const targetIndex = layers.findIndex(item => item.id === layer.maskTargetLayerId);
+      const target = layers[targetIndex];
+      if (!target || target.isGroup || target.isBaseLayer || !layer.visible) {
+        console.warn('Rasterize Tear requires a visible Tear Layer and its linked paint target.');
+        return;
+      }
+      const width = target.canvas.width, height = target.canvas.height;
+      const tearCanvas = document.createElement('canvas');
+      tearCanvas.width = width; tearCanvas.height = height;
+      const tearCtx = tearCanvas.getContext('2d')!;
+      tearCtx.drawImage(layer.canvas, 0, 0, width, height);
+      const pixels = tearCtx.getImageData(0, 0, width, height).data;
+      const targetAlpha = new Uint8ClampedArray(width * height).fill(255);
+      const stackAlpha = new Map<string, Uint8ClampedArray>();
+      const tearOpacity = Math.max(0, Math.min(1, layer.opacity / 100));
+      const isHole = (pixel: number) => {
+        const i = pixel * 4;
+        if (pixels[i + 3] < 8) return true;
+        const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2];
+        const greenStack = green > 80 && green > red * 1.25 && green > blue * 1.25;
+        const luma = (0.299 * red + 0.587 * green + 0.114 * blue) / 255;
+        return greenStack || luma < 0.22;
+      };
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const pixel = y * width + x, i = pixel * 4;
+        const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2], alpha = pixels[i + 3] / 255;
+        const greenStack = green > 80 && green > red * 1.25 && green > blue * 1.25;
+        let coverage = (red / 255) * alpha;
+        if (red > 180 && !greenStack) {
+          const neighbours = [x > 0 ? pixel - 1 : -1, x + 1 < width ? pixel + 1 : -1, y > 0 ? pixel - width : -1, y + 1 < height ? pixel + width : -1];
+          if (neighbours.some(neighbour => neighbour >= 0 && isHole(neighbour))) {
+            const grain = Math.sin(x * 12.9898 + y * 78.233 + 19.19) * 43758.5453;
+            const random = grain - Math.floor(grain);
+            coverage *= 0.72 + random * 0.28;
+          }
+        }
+        targetAlpha[pixel] = Math.round(255 * (1 - tearOpacity + coverage * tearOpacity));
+        if (greenStack && tearOpacity > 0) {
+          const depth = Math.max(1, Math.min(8, Math.round(layer.tearStackDepth ?? 2)));
+          const stackCoverage = 1 - (green / 255) * tearOpacity;
+          for (let d = 1; d <= depth; d++) {
+            const below = layers[targetIndex - d];
+            if (!below || below.isGroup || below.isBaseLayer || below.layerRole === 'mask' || below.layerRole === 'tear') continue;
+            const values = stackAlpha.get(below.id) || new Uint8ClampedArray(width * height).fill(255);
+            values[pixel] = Math.round(values[pixel] * stackCoverage);
+            stackAlpha.set(below.id, values);
+          }
+        }
+      }
+      const baked = target.ctx.getImageData(0, 0, width, height);
+      for (let pixel = 0; pixel < width * height; pixel++) baked.data[pixel * 4 + 3] = Math.round(baked.data[pixel * 4 + 3] * targetAlpha[pixel] / 255);
+      layer.canvas.width = width; layer.canvas.height = height;
+      layer.ctx = layer.canvas.getContext('2d')!;
+      layer.ctx.putImageData(baked, 0, 0);
+      layer.name = `${target.name} (Rasterized Tear)`;
+      layer.channel = target.channel;
+      layer.layerRole = undefined;
+      layer.maskTargetLayerId = undefined;
+      layer.maskMode = undefined;
+      layer.tearStackDepth = undefined;
+      layer.opacity = target.opacity;
+      layer.blendMode = target.blendMode;
+      layer.groupId = target.groupId;
+      layer.pbrSettings = target.pbrSettings ? { ...target.pbrSettings } : undefined;
+      layer.visible = target.visible;
+      target.visible = false;
+      for (const [id, alpha] of stackAlpha) {
+        const below = layers.find(item => item.id === id);
+        if (!below) continue;
+        const image = below.ctx.getImageData(0, 0, below.canvas.width, below.canvas.height);
+        for (let pixel = 0; pixel < below.canvas.width * below.canvas.height; pixel++) image.data[pixel * 4 + 3] = Math.round(image.data[pixel * 4 + 3] * alpha[Math.min(alpha.length - 1, pixel)] / 255);
+        below.ctx.putImageData(image, 0, 0);
+      }
+      const withoutTear = layers.filter(item => item.id !== layer.id);
+      const targetPosition = withoutTear.findIndex(item => item.id === target.id);
+      withoutTear.splice(targetPosition + 1, 0, layer);
+      layers.splice(0, layers.length, ...withoutTear);
+    } else if (layer.layerRole === 'matcap') {
+      const image = layer.ctx.getImageData(0, 0, layer.canvas.width, layer.canvas.height);
+      let count = 0, redSum = 0, greenSum = 0, blueSum = 0;
+      for (let i = 0; i < image.data.length; i += 4) if (image.data[i + 3] > 0) {
+        count++; redSum += image.data[i]; greenSum += image.data[i + 1]; blueSum += image.data[i + 2];
+      }
+      if (!count) {
+        console.warn('Matcap layer has no painted cookie pixels to rasterize.');
+        return;
+      }
+      const average = [redSum / count, greenSum / count, blueSum / count];
+      const averageLuma = (average[0] + average[1] + average[2]) / 3;
+      for (let i = 0; i < image.data.length; i += 4) if (image.data[i + 3] > 0) {
+        const luma = (image.data[i] + image.data[i + 1] + image.data[i + 2]) / 3;
+        const pull = Math.max(0, (luma - averageLuma) / 255) * 0.2;
+        image.data[i] = Math.round(image.data[i] * (1 - pull) + average[0] * pull);
+        image.data[i + 1] = Math.round(image.data[i + 1] * (1 - pull) + average[1] * pull);
+        image.data[i + 2] = Math.round(image.data[i + 2] * (1 - pull) + average[2] * pull);
+      }
+      const midY = Math.floor(layer.canvas.height / 2);
+      for (let x = 0; x < layer.canvas.width; x++) {
+        const i = (midY * layer.canvas.width + x) * 4;
+        if (image.data[i + 3] > 0) {
+          image.data[i] = Math.round(image.data[i] * 0.8 + average[0] * 0.2);
+          image.data[i + 1] = Math.round(image.data[i + 1] * 0.8 + average[1] * 0.2);
+          image.data[i + 2] = Math.round(image.data[i + 2] * 0.8 + average[2] * 0.2);
+        }
+      }
+      layer.ctx.putImageData(image, 0, 0);
+      layer.layerRole = undefined;
+      layer.maskTargetLayerId = undefined;
+      layer.maskMode = undefined;
+      layer.channel = 'color';
+      layer.pbrSettings = { ...(layer.pbrSettings || {} as any), colorOn: true, colorInfluence: 1, reflectionOn: false, reflectionInfluence: 0 };
+      layer.name = `${layer.name.replace(/\s*\(Rasterized\)$/, '')} (Rasterized)`;
+    } else {
+      return;
+    }
+
+    setLayers([...layers]);
+    if (maskEditLayerId === layerId) setMaskEditLayerId(null);
+    if (maskDiagnosticLayerId === layerId) setMaskDiagnosticLayerId(null);
+    if (activeLayerId === layerId && layer.maskTargetLayerId) setActiveLayerId(layer.maskTargetLayerId);
+    undoBuffer.pushState(`Rasterize Layer (${layer.name})`, layers);
     notifyTextureUpdated();
   };
 
@@ -2591,6 +2854,7 @@ export default function App() {
                             onInvertLayerColor={handleInvertLayerColor}
                             onImportTexture={() => textureFileInputRef.current?.click()}
                             onBakeTextureFill={handleBakeTextureFill}
+                            onRasterizeLayer={handleRasterizeLayer}
                             onOpenLayerSettings={(id) => {
                               setLayerSettingsTargetId(id);
                               setIsLayerSettingsOpen(true);
@@ -2783,6 +3047,7 @@ export default function App() {
                       onInvertLayerColor={handleInvertLayerColor}
                       onImportTexture={() => textureFileInputRef.current?.click()}
                       onBakeTextureFill={handleBakeTextureFill}
+                            onRasterizeLayer={handleRasterizeLayer}
                       onOpenLayerSettings={(id) => {
                         setLayerSettingsTargetId(id);
                         setIsLayerSettingsOpen(true);
