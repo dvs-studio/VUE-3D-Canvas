@@ -979,6 +979,8 @@ export default function App() {
   const handleDeleteLayer = (id: string) => {
     if (layers.length <= 1 || layers.some(layer => layer.id === id && layer.isBaseLayer)) return;
     const updated = layers.filter(l => l.id !== id && l.maskTargetLayerId !== id);
+    setMaskEditLayerId(current => current && updated.some(layer => layer.id === current && layer.layerRole === 'mask') ? current : null);
+    setMaskDiagnosticLayerId(current => current && updated.some(layer => layer.id === current && layer.layerRole === 'mask') ? current : null);
     setLayers(updated);
     if (activeLayerId === id) {
       setActiveLayerId(updated[updated.length - 1].id);
@@ -2044,7 +2046,7 @@ export default function App() {
         const isPaintLayer = (item?: Layer) => !!item && !item.isGroup && !item.isBaseLayer && item.layerRole !== 'mask' && item.layerRole !== 'tear' && item.channel === 'color';
         const hasUnsupportedMaps = (item: Layer) => {
           const pbr = item.pbrSettings || ({} as any);
-          return item.channel !== 'color' || !!pbr.bumpOn || !!pbr.normalLock || !!pbr.emissionOn || !!pbr.reflectionOn;
+          return item.channel !== 'color' || item.blendMode !== 'normal' || pbr.colorOn === false || !!pbr.bumpOn || !!pbr.normalLock || !!pbr.emissionOn || !!pbr.reflectionOn;
         };
         if (!lower || !upper || !isPaintLayer(lower) || !isPaintLayer(upper) || hasUnsupportedMaps(lower) || hasUnsupportedMaps(upper)) {
           console.warn('Rasterize Mask Mix requires two adjacent colour-only paint layers; the mask and inputs were preserved.');

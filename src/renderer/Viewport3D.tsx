@@ -464,9 +464,12 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
       if (!isLayerVisible(maskLayer) || maskLayer.layerRole !== 'mask' || maskLayer.maskMode !== 'mix') continue;
       const lower = layers[maskIndex - 1];
       const upper = layers[maskIndex + 1];
-      if (!lower || !upper || lower.id !== maskLayer.maskTargetLayerId
-        || lower.isGroup || lower.isBaseLayer || lower.layerRole === 'mask' || lower.layerRole === 'tear'
-        || upper.isGroup || upper.isBaseLayer || upper.layerRole === 'mask' || upper.layerRole === 'tear') continue;
+      const isMixColourLayer = (item?: Layer) => {
+        if (!item || item.isGroup || item.isBaseLayer || item.layerRole === 'mask' || item.layerRole === 'tear' || item.channel !== 'color' || item.blendMode !== 'normal') return false;
+        const pbr = item.pbrSettings || ({} as any);
+        return pbr.colorOn !== false && !pbr.bumpOn && !pbr.normalLock && !pbr.emissionOn && !pbr.reflectionOn;
+      };
+      if (!lower || !upper || lower.id !== maskLayer.maskTargetLayerId || !isMixColourLayer(lower) || !isMixColourLayer(upper)) continue;
       const maskCanvas = document.createElement('canvas');
       maskCanvas.width = width; maskCanvas.height = height;
       const lowerCanvas = document.createElement('canvas');

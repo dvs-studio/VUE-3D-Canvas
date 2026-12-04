@@ -183,8 +183,8 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
           const lower = maskIndex > 0 ? layers[maskIndex - 1] : undefined;
           const upper = maskIndex >= 0 && maskIndex < layers.length - 1 ? layers[maskIndex + 1] : undefined;
           const mixAvailable = !!lower && !!upper && lower.id === activeLayer.maskTargetLayerId
-            && !lower.isGroup && !lower.isBaseLayer && lower.layerRole !== 'mask' && lower.layerRole !== 'tear' && lower.channel === 'color' && lower.blendMode === 'normal'
-            && !upper.isGroup && !upper.isBaseLayer && upper.layerRole !== 'mask' && upper.layerRole !== 'tear' && upper.channel === 'color' && upper.blendMode === 'normal';
+            && !lower.isGroup && !lower.isBaseLayer && lower.layerRole !== 'mask' && lower.layerRole !== 'tear' && lower.channel === 'color' && lower.blendMode === 'normal' && lower.pbrSettings?.colorOn !== false && !lower.pbrSettings?.bumpOn && !lower.pbrSettings?.normalLock && !lower.pbrSettings?.emissionOn && !lower.pbrSettings?.reflectionOn
+            && !upper.isGroup && !upper.isBaseLayer && upper.layerRole !== 'mask' && upper.layerRole !== 'tear' && upper.channel === 'color' && upper.blendMode === 'normal' && upper.pbrSettings?.colorOn !== false && !upper.pbrSettings?.bumpOn && !upper.pbrSettings?.normalLock && !upper.pbrSettings?.emissionOn && !upper.pbrSettings?.reflectionOn;
           return (
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
@@ -198,7 +198,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
               </div>
               {activeLayer.maskMode === 'mix' && (
                 <div className={mixAvailable ? 'text-[9px] leading-snug text-[#a6e3a1]' : 'text-[9px] leading-snug text-[#e5a038]'}>
-                  {mixAvailable ? 'Mix uses only adjacent colour layers.' : 'Mix unavailable: place valid paint layers directly above and below. The mask is preserved.'}
+                  {mixAvailable ? 'Mix uses adjacent colour-only layers; PBR maps remain separate.' : 'Mix unavailable: place valid paint layers directly above and below. The mask is preserved.'}
                 </div>
               )}
             </div>
@@ -377,7 +377,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
                 </div>
               </div>
 
-              {(layer.isTextureFill || layer.layerRole === 'mask' || layer.layerRole === 'tear' || layer.layerRole === 'matcap') && onRasterizeLayer && (
+              {(layer.layerRole === 'mask' || layer.layerRole === 'tear' || layer.layerRole === 'matcap') && onRasterizeLayer && (
                 <button type="button" onClick={(event) => { event.stopPropagation(); onRasterizeLayer(layer.id); }}
                   className="px-1.5 py-0.5 bg-[#252525] hover:bg-[#3d7fb8] text-[#c8d8e8] rounded text-[9px] font-bold border border-[#55718a]/60"
                   title="Bake this special layer into ordinary colour paint with undo restoration">
