@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".Grok/grok-workspace.zip"
+      - "scripts/reconcile_grok_workspace.py"
       - ".github/workflows/import-grok-workspace.yml"
   workflow_dispatch:
 
