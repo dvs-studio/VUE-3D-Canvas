@@ -13,7 +13,7 @@
 4. Bump/Height, Displacement and Normal are grouped in one context-menu submenu.
 5. Mask Normal is linked-layer-only; Mix is restricted to directly adjacent colour-only layers. Mask edit toggling, double-tap/click X diagnostic preview and XBlend persistence are wired. The 2D UV veil is preserved.
 
-**Validation status:** workflow #413 source lint/build/host-sync/package checks passed but its final generated-output commit hit a concurrent rebase conflict. Workflow #414 failed due an unmatched JSX fragment; that fragment was removed. The workflow now serializes self-host packaging. Latest source validation run #425 is queued at head `29a5f51657eea5c82d8f04afdc6dd9b73364529c`. Do not claim acceptance until it passes.
+**Validation status:** workflow #428 passed TypeScript diagnostics, Vite build, self-host sync, package validation and artifact upload. Generated output is committed at `7b7b0b2f5c2b6a3dd98c8fb18a27d531373a6389`; workflow #430 also passed the corrected serial-build/stale-source guard and uploaded `VUE_3D_Canvas_SelfHost` (artifact ID `15792985471`). Final sync commit: `9c86e763ff5206a46673fe88708eb453716a3b69`. Tasks 1–5 are implementation- and CI-verified. Task 6 still requires desktop/mobile screenshots and interactive acceptance; do not claim visual/device acceptance.
 
 **Task 6 is still pending:** run browser-smoke at desktop and 390×844 mobile sizes, inspect both screenshots, and interactively verify divider drag, UV accordion/zoom, Touch Nav, mask modes/diagnostic, Rasterize undo/redo and conversion submenu. If no browser runtime is available, record the blocker rather than claiming success.
 
