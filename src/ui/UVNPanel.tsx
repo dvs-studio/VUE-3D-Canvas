@@ -19,15 +19,13 @@ import {
   Check, 
   ChevronRight, 
   ChevronLeft,
-  Minimize2,
-  Maximize2,
   Sliders,
   Eye,
   EyeOff,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { UVSculptMode, UVChannelInfo, SymmetrizeUVConfig } from '../core/types';
+import { UVSculptMode, SymmetrizeUVConfig } from '../core/types';
 import { SmartUVOptions, SmartUVUnwrapEngine } from '../tools/smartUVUnwrap';
 import { UVChannelManager } from '../tools/uvChannelManager';
 import { SymmetrizeUVEngine } from '../tools/symmetrizeUV';
