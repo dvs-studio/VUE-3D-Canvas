@@ -1501,6 +1501,8 @@ export default function App() {
   };
 
   const handleSelectLayer = (id: string) => {
+    const selected = layers.find(layer => layer.id === id);
+    if (selected?.layerRole !== 'mask') { setMaskEditLayerId(null); setMaskDiagnosticLayerId(null); }
     const layer = layers.find(l => l.id === id);
     if (activeLayerId !== id && activeGeometry) {
       setLayers(prev => prev.map(item => item.id === activeLayerId && !item.isGroup ? { ...item, uvChannel: activeUVChannel } : item));
@@ -2022,6 +2024,7 @@ export default function App() {
   const handleRasterizeLayer = async (layerId: string) => {
     const layer = layers.find(item => item.id === layerId);
     if (!layer || layer.isBaseLayer) return;
+    const linkedTargetId = layer.maskTargetLayerId;
 
     if (layer.isTextureFill && layer.textureFillConfig) {
       await handleBakeTextureFill(layerId);
@@ -2036,6 +2039,7 @@ export default function App() {
         return;
       }
       const isVisible = (item: Layer) => item.visible && (!item.groupId || layers.find(parent => parent.id === item.groupId)?.visible !== false);
+      if (!isVisible(layer)) { console.warn('Rasterize Mask requires the mask to be visible.'); return; }
       if ((layer.maskMode ?? 'normal') === 'mix') {
         const upper = layers[maskIndex + 1];
         const isPaintLayer = (item?: Layer) => !!item && !item.isGroup && !item.isBaseLayer && item.layerRole !== 'mask' && item.layerRole !== 'tear' && item.channel === 'color';
@@ -2122,7 +2126,6 @@ export default function App() {
             targetImage.data[ti + 3] = Math.round(targetImage.data[ti + 3] * coverage);
           }
         }
-        const size = Math.max(lower.canvas.width, lower.canvas.height);
         const bakedCanvas = document.createElement('canvas');
         bakedCanvas.width = lower.canvas.width; bakedCanvas.height = lower.canvas.height;
         bakedCanvas.getContext('2d')!.putImageData(targetImage, 0, 0);
@@ -2265,7 +2268,7 @@ export default function App() {
     setLayers([...layers]);
     if (maskEditLayerId === layerId) setMaskEditLayerId(null);
     if (maskDiagnosticLayerId === layerId) setMaskDiagnosticLayerId(null);
-    if (activeLayerId === layerId && layer.maskTargetLayerId) setActiveLayerId(layer.maskTargetLayerId);
+    if (activeLayerId === layerId && linkedTargetId) setActiveLayerId(linkedTargetId);
     undoBuffer.pushState(`Rasterize Layer (${layer.name})`, layers);
     notifyTextureUpdated();
   };
@@ -2854,6 +2857,7 @@ export default function App() {
                             onInvertLayerColor={handleInvertLayerColor}
                             onImportTexture={() => textureFileInputRef.current?.click()}
                             onBakeTextureFill={handleBakeTextureFill}
+                      onRasterizeLayer={handleRasterizeLayer}
                             onRasterizeLayer={handleRasterizeLayer}
                             onOpenLayerSettings={(id) => {
                               setLayerSettingsTargetId(id);
@@ -3047,6 +3051,7 @@ export default function App() {
                       onInvertLayerColor={handleInvertLayerColor}
                       onImportTexture={() => textureFileInputRef.current?.click()}
                       onBakeTextureFill={handleBakeTextureFill}
+                      onRasterizeLayer={handleRasterizeLayer}
                             onRasterizeLayer={handleRasterizeLayer}
                       onOpenLayerSettings={(id) => {
                         setLayerSettingsTargetId(id);
