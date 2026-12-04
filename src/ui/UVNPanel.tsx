@@ -24,6 +24,8 @@ import {
   Sliders,
   Eye,
   EyeOff,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
 import { UVSculptMode, UVChannelInfo, SymmetrizeUVConfig } from '../core/types';
 import { SmartUVOptions, SmartUVUnwrapEngine } from '../tools/smartUVUnwrap';
@@ -52,6 +54,10 @@ interface UVNPanelProps {
   // 3D X-Ray vertex selection count
   xrayVertexCount?: number;
   selectedVertexIndices?: Set<number> | null;
+  zoom: number;
+  onZoomChange: (zoom: number) => void;
+  onResetView: () => void;
+  onFitView: () => void;
   showUVOverlay: boolean;
   onToggleUVOverlay: () => void;
   uvOverlayOpacity: number;
@@ -79,6 +85,10 @@ export const UVNPanel: React.FC<UVNPanelProps> = ({
   onChangeSculptStrength,
   xrayVertexCount = 0,
   selectedVertexIndices = null,
+  zoom,
+  onZoomChange,
+  onResetView,
+  onFitView,
   showUVOverlay,
   onToggleUVOverlay,
   uvOverlayOpacity,
@@ -230,6 +240,18 @@ export const UVNPanel: React.FC<UVNPanelProps> = ({
           <div className="space-y-3">
             <div className="text-[11px] text-[#aaa] leading-relaxed">
               Controls for the 2D UV canvas display. These settings affect only the UV overlay, not the painted texture.
+            </div>
+            <div className="rounded border border-[#3e3e3e] bg-[#202020] p-2.5 space-y-2">
+              <div className="flex items-center justify-between text-[10px]">
+                <span className="text-[#aaa]">Canvas zoom</span>
+                <strong className="font-mono text-[#38bdf8]">{Math.round(zoom * 100)}%</strong>
+              </div>
+              <div className="grid grid-cols-4 gap-1">
+                <button type="button" onClick={() => onZoomChange(Math.max(0.15, zoom * 0.8))} className="py-1 rounded border border-[#444] bg-[#292929] hover:bg-[#383838]" title="Zoom out"><ZoomOut className="w-3.5 h-3.5 mx-auto" /></button>
+                <button type="button" onClick={() => onZoomChange(Math.min(6, zoom * 1.25))} className="py-1 rounded border border-[#444] bg-[#292929] hover:bg-[#383838]" title="Zoom in"><ZoomIn className="w-3.5 h-3.5 mx-auto" /></button>
+                <button type="button" onClick={onResetView} className="py-1 rounded border border-[#444] bg-[#292929] hover:bg-[#383838] text-[9px]">Reset</button>
+                <button type="button" onClick={onFitView} className="py-1 rounded border border-[#444] bg-[#292929] hover:bg-[#383838] text-[9px]">Fit</button>
+              </div>
             </div>
             <button
               type="button"
