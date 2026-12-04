@@ -31,10 +31,7 @@ import { UVSculptEngine } from '../tools/uvSculptEngine';
 import { UVSculptMode } from '../core/types';
 import { UVChannelManager } from '../tools/uvChannelManager';
 import { 
-  Layers, 
 
-  MousePointer, 
-  Move, 
   Smartphone, 
 
   Paintbrush,
