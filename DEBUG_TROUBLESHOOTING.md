@@ -1,0 +1,67 @@
+# VUE 3D Canvas — Troubleshooting & Debug Log
+
+**Canonical log:** this file is the single shared troubleshooting/debug record for every AI agent and human contributor.
+**Working branch:** `main` only.
+**Last updated:** 2026-12-04.
+**Purpose:** prevent duplicated investigations, lost findings, conflicting fixes and unnecessary branch proliferation.
+
+## Mandatory operating rules
+
+1. Read this file before investigating or changing code. Read `AGENTS.md` and the current top section of `AGENT_STATE.md` as well.
+2. Keep all active development on `main`. Do not create a feature, debug, backup, handoff or agent-specific branch. Do not open a new PR for ordinary project work.
+3. Do not create separate troubleshooting MD files for each bug or agent. Append findings, test evidence, root causes, decisions and handoff notes here. Link to existing technical design notes where a detailed implementation specification is genuinely needed.
+4. Before changing code, append a short **START** entry with timestamp, agent ID, scope, files to inspect and expected checks. Update that same entry with findings as work proceeds; append a **STOP/HANDOFF** entry before ending.
+5. Every entry must distinguish **confirmed**, **suspected**, **not reproduced**, and **not tested**. Never report a CI pass as visual/device acceptance.
+6. Record exact commands, workflow run IDs, commit SHAs, failing step names and concise relevant error excerpts. Do not paste secrets, tokens, private user data or huge raw logs; link to the GitHub Actions run instead.
+7. Reproduce before fixing when practical. Prefer the smallest source change. Record the reason when a regression cannot be reproduced.
+8. Preserve existing project constraints and protected paths in `AGENTS.md`. Do not rewrite or truncate the historical conversation/feature ledger.
+9. Before using a skill from the preserved Grok workspace, inspect its `SKILL.md` and relevant references. Use the skill when it materially helps the current task; do not force unrelated skills into the workflow. The Grok skills are shared project knowledge, not a separate implementation authority.
+10. After source edits, run the focused checks available. For the self-host painter the standard validation is `npm run lint`, `npm run build` / `npm run host:sync`, then package checks. If an environment cannot run them, say so and leave the exact validation pending.
+
+## Branch and pull-request policy
+
+- `main` is the canonical integration branch.
+- Existing branches `ai/uv-seam-live-sync-background-layers-2026-11-23` and `ai-troubleshooting/2026-11-23-debug-handoff` are historical review/reference branches. Do not continue new work on them and do not create more branches.
+- Existing draft PR #1 and PR #2 remain historical review records. Do not merge either as part of routine continuation. In particular, `AGENTS.md` explicitly protects PR #2 from merging without a separate owner decision.
+- If an old branch contains a required change, inspect its diff and selectively port the verified change directly to `main`; do not merge wholesale without comparing against current source.
+- Never force-push or reset shared history.
+
+## Current repository snapshot — 2026-12-04
+
+- Default branch: `main`.
+- Last source/doc commit at the time this entry was prepared: `12064edd19b6eeffcd95edd9ee498d9af0047274`.
+- The 2026-12-04 archive reconciliation is already on `main`. Workflow #405 passed on 2026-12-02 and generated self-host sync commit `eb3d2bae2e90eb0439f90c2f98ea4fc1ec42e31f`; the reconciliation workflow #4 also passed TypeScript diagnostics, host sync and package checks. See `AGENTS.md` and `CONVERSATION_LOG.md`.
+- Current source work started the UV N-panel accordion conversion and moved canvas zoom controls into the Display accordion. Duplicate floating zoom controls and the duplicate Smart UV modal/handler were removed from `Viewport2D`; Touch Nav remains as a separate control. This new source change has **not yet been verified by a fresh lint/build run or manual visual/device test**.
+- The next outstanding engineering items remain the split-view drag handle, special-layer Rasterize, combined Displacement/Normal command, adjacent-layer Mask Normal/Mix semantics, and focused visual acceptance.
+
+## Entry format
+
+Use this format for every new entry:
+
+### YYYY-MM-DD HH:MM TZ — AGENT-ID — START / UPDATE / STOP
+
+- **Scope:**
+- **Files / commit:**
+- **Observed:**
+- **Confirmed root cause:**
+- **Suspected / not reproduced:**
+- **Changes made:**
+- **Checks run and exact results:**
+- **Not tested / remaining risk:**
+- **Next action / owner handoff:**
+
+Append new entries below. Do not replace previous entries.
+
+---
+
+## Log
+
+### 2026-12-04 01:45 CET — GPT-6 — START / UPDATE
+
+- **Scope:** consolidate future troubleshooting onto one canonical log; establish main-only branch policy; update the UV N-panel UI.
+- **Files / commit:** `src/ui/UVNPanel.tsx`, `src/renderer/Viewport2D.tsx`; source commits through `12064edd19b6eeffcd95edd9ee498d9af0047274`.
+- **Observed:** N-panel was exclusive-tab based. The 2D viewport retained a floating top-right zoom cluster and a separate Smart UV projection modal/handler.
+- **Changes made:** N-panel sections now use independent open/close state (Display, Unwrap, Channels, Sculpt, Mirror); zoom in/out/reset/fit controls are in Display; duplicate modal and floating zoom controls were removed; Touch Nav remains separate.
+- **Confirmed:** changes were written directly to `main`. No new branch was created.
+- **Not tested:** no local checkout/runtime was available in this pass; fresh TypeScript/build validation and visual testing remain pending. A workflow run has not yet been associated with the source commits.
+- **Next action:** run lint/build and inspect the resulting N-panel in both combined and separate UV layouts. Verify that multiple sections can stay open, zoom and fit work, Touch Nav still toggles, and the Smart UV action is still reachable from the N-panel's Unwrap section.
