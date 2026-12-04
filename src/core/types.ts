@@ -287,6 +287,8 @@ export interface UndoSnapshot {
   layerData: {
     id: string;
     imageData: ImageData;
+    canvasWidth?: number;
+    canvasHeight?: number;
     visible?: boolean;
     opacity?: number;
     blendMode?: BlendMode;

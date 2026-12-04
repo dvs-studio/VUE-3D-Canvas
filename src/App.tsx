@@ -2024,7 +2024,6 @@ export default function App() {
   const handleRasterizeLayer = async (layerId: string) => {
     const layer = layers.find(item => item.id === layerId);
     if (!layer || layer.isBaseLayer) return;
-    const linkedTargetId = layer.maskTargetLayerId;
 
     if (layer.isTextureFill && layer.textureFillConfig) {
       await handleBakeTextureFill(layerId);
@@ -2076,7 +2075,7 @@ export default function App() {
         for (let i = 0; i < output.data.length; i += 4) {
           const influence = (mp[i + 3] / 255) * maskOpacity;
           const luma = (0.299 * mp[i] + 0.587 * mp[i + 1] + 0.114 * mp[i + 2]) / 255;
-          const upperWeight = 1 - (1 - luma) * influence;
+          const upperWeight = 0.5 + (luma - 0.5) * influence;
           const la = (lp[i + 3] / 255) * lowerOpacity;
           const ua = (up[i + 3] / 255) * upperOpacity;
           const alpha = la * (1 - upperWeight) + ua * upperWeight;
@@ -2174,7 +2173,7 @@ export default function App() {
       };
       for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         const pixel = y * width + x, i = pixel * 4;
-        const red = pixels[i], green = pixels[i + 1], blue = pixels[i + 2], alpha = pixels[i + 3] / 255;
+        const red = pixels[i], green = pixels[i + 1], alpha = pixels[i + 3] / 255;
         const greenStack = green > 80 && green > red * 1.25 && green > blue * 1.25;
         let coverage = (red / 255) * alpha;
         if (red > 180 && !greenStack) {
@@ -2268,7 +2267,6 @@ export default function App() {
     setLayers([...layers]);
     if (maskEditLayerId === layerId) setMaskEditLayerId(null);
     if (maskDiagnosticLayerId === layerId) setMaskDiagnosticLayerId(null);
-    if (activeLayerId === layerId && linkedTargetId) setActiveLayerId(linkedTargetId);
     undoBuffer.pushState(`Rasterize Layer (${layer.name})`, layers);
     notifyTextureUpdated();
   };

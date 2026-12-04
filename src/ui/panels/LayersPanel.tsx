@@ -183,8 +183,8 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
           const lower = maskIndex > 0 ? layers[maskIndex - 1] : undefined;
           const upper = maskIndex >= 0 && maskIndex < layers.length - 1 ? layers[maskIndex + 1] : undefined;
           const mixAvailable = !!lower && !!upper && lower.id === activeLayer.maskTargetLayerId
-            && !lower.isGroup && !lower.isBaseLayer && lower.layerRole !== 'mask' && lower.layerRole !== 'tear'
-            && !upper.isGroup && !upper.isBaseLayer && upper.layerRole !== 'mask' && upper.layerRole !== 'tear';
+            && !lower.isGroup && !lower.isBaseLayer && lower.layerRole !== 'mask' && lower.layerRole !== 'tear' && lower.channel === 'color' && lower.blendMode === 'normal'
+            && !upper.isGroup && !upper.isBaseLayer && upper.layerRole !== 'mask' && upper.layerRole !== 'tear' && upper.channel === 'color' && upper.blendMode === 'normal';
           return (
             <div className="space-y-1">
               <div className="flex items-center justify-between gap-2">
@@ -198,7 +198,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
               </div>
               {activeLayer.maskMode === 'mix' && (
                 <div className={mixAvailable ? 'text-[9px] leading-snug text-[#a6e3a1]' : 'text-[9px] leading-snug text-[#e5a038]'}>
-                  {mixAvailable ? 'Mix uses only the directly adjacent layers.' : 'Mix unavailable: place valid paint layers directly above and below. The mask is preserved.'}
+                  {mixAvailable ? 'Mix uses only adjacent colour layers.' : 'Mix unavailable: place valid paint layers directly above and below. The mask is preserved.'}
                 </div>
               )}
             </div>

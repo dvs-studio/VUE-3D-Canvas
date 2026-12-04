@@ -461,7 +461,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     // Transparent mask pixels are neutral and preserve ordinary top-over-bottom stacking.
     for (let maskIndex = 0; maskIndex < layers.length; maskIndex++) {
       const maskLayer = layers[maskIndex];
-      if (!maskLayer.visible || maskLayer.layerRole !== 'mask' || maskLayer.maskMode !== 'mix') continue;
+      if (!isLayerVisible(maskLayer) || maskLayer.layerRole !== 'mask' || maskLayer.maskMode !== 'mix') continue;
       const lower = layers[maskIndex - 1];
       const upper = layers[maskIndex + 1];
       if (!lower || !upper || lower.id !== maskLayer.maskTargetLayerId
@@ -502,7 +502,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
         for (let i = 0; i < output.data.length; i += 4) {
           const maskInfluence = (maskPixels[i + 3] / 255) * maskOpacity;
           const luminance = (0.299 * maskPixels[i] + 0.587 * maskPixels[i + 1] + 0.114 * maskPixels[i + 2]) / 255;
-          const upperWeight = 1 - (1 - luminance) * maskInfluence;
+          const upperWeight = 0.5 + (luminance - 0.5) * maskInfluence;
           const lowerAlpha = (lowerPixels[i + 3] / 255) * lowerOpacity;
           const upperAlpha = (upperPixels[i + 3] / 255) * upperOpacity;
           const alpha = lowerAlpha * (1 - upperWeight) + upperAlpha * upperWeight;
@@ -1298,7 +1298,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     // The dominant world-space face normal selects the projection plane for stable coverage.
     // Keep the checker underneath the alpha-composited paint map.
     const baseMaterial = mesh.material;
-    const matcapLayer = [...layers].reverse().find(layer => layer.visible && !layer.isGroup && !layer.isBaseLayer && layer.pbrSettings?.reflectionSource === 'matcap');
+    const matcapLayer = maskDiagnosticLayerId ? null : [...layers].reverse().find(layer => layer.visible && !layer.isGroup && !layer.isBaseLayer && layer.pbrSettings?.reflectionSource === 'matcap');
     if (matcapTextureRef.current) { matcapTextureRef.current.dispose(); matcapTextureRef.current = null; }
     let matcapIntensity = 0;
     if (matcapLayer?.pbrSettings) {
@@ -1384,7 +1384,7 @@ export const Viewport3D: React.FC<Viewport3DProps> = ({
     // the geometry normal buffers are handled by the dedicated mode effect.
     const effMode: SurfaceShadingType = surfaceMode === 'hard' ? 'flat' : surfaceMode;
     SurfaceShadingEngine.syncMaterialFlatShading(mesh.material, effMode);
-  }, [shadingMode, materialProps, layers, baseLayerSettings, selectionMask, selectionFeedback]);
+  }, [shadingMode, materialProps, layers, baseLayerSettings, selectionMask, selectionFeedback, maskDiagnosticLayerId]);
 
   // Mesh Parts Inventory visibility: all part changes update the same geometry
   // index used by both rendering and raycasting, so hidden parts cannot receive paint.

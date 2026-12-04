@@ -94,6 +94,8 @@ export class UndoRingBuffer {
       return {
         id: layer.id,
         imageData: copyData,
+        canvasWidth: w,
+        canvasHeight: h,
         visible: layer.visible,
         opacity: layer.opacity,
         blendMode: layer.blendMode,
@@ -199,6 +201,9 @@ export class UndoRingBuffer {
     snapshot.layerData.forEach(sd => {
       const targetLayer = layers.find(l => l.id === sd.id);
       if (targetLayer) {
+        if (sd.canvasWidth !== undefined && targetLayer.canvas.width !== sd.canvasWidth) targetLayer.canvas.width = sd.canvasWidth;
+        if (sd.canvasHeight !== undefined && targetLayer.canvas.height !== sd.canvasHeight) targetLayer.canvas.height = sd.canvasHeight;
+        targetLayer.ctx = targetLayer.canvas.getContext('2d')!;
         targetLayer.ctx.putImageData(sd.imageData, 0, 0);
         if (sd.visible !== undefined) targetLayer.visible = sd.visible;
         if (sd.opacity !== undefined) targetLayer.opacity = sd.opacity;
