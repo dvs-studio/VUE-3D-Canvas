@@ -237,6 +237,25 @@ export default function App() {
 
   const [shadingMode, setShadingMode] = useState<ViewportShadingMode>('material');
   const [viewMode, setViewMode] = useState<'3d' | '2d' | 'split'>('3d');
+  const [splitRatio, setSplitRatio] = useState(0.5);
+  const [isSplitDragging, setIsSplitDragging] = useState(false);
+  const splitContainerRef = useRef<HTMLDivElement | null>(null);
+  const handleSplitPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!isSplitDragging || viewMode !== 'split' || !splitContainerRef.current) return;
+    const rect = splitContainerRef.current.getBoundingClientRect();
+    const availableWidth = Math.max(1, rect.width - 8);
+    setSplitRatio(Math.max(0.25, Math.min(0.75, (event.clientX - rect.left) / availableWidth)));
+  };
+  const handleSplitPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setIsSplitDragging(true);
+  };
+  const handleSplitPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    setIsSplitDragging(false);
+  };
   const [isOrtho, setIsOrtho] = useState<boolean>(false);
   const [zoomFactor, setZoomFactor] = useState<number>(1.0);
   const [selectionMask, setSelectionMask] = useState<SelectionMask | null>(null);
@@ -2249,10 +2268,19 @@ export default function App() {
         ))}
 
         {/* Center Viewport Area (3D, 2D, or Split) */}
-        <div className="flex-1 flex overflow-hidden relative bg-[#242424]">
+        <div
+          ref={splitContainerRef}
+          onPointerMove={handleSplitPointerMove}
+          onPointerUp={handleSplitPointerUp}
+          onPointerCancel={handleSplitPointerUp}
+          className={"flex-1 flex overflow-hidden relative bg-[#242424] " + (isSplitDragging ? "cursor-col-resize" : "")}
+        >
           {/* 3D Viewport */}
           {(viewMode === '3d' || viewMode === 'split') && (
-            <div className={`relative ${viewMode === 'split' ? 'w-1/2 border-r border-[#444]' : 'w-full'} h-full`}>
+            <div
+              className="relative h-full min-w-0 overflow-hidden"
+              style={{ flex: viewMode === 'split' ? '0 0 calc((100% - 8px) * ' + splitRatio + ')' : '1 1 0%' }}
+            >
               <Viewport3D
                 layers={layers}
                 baseLayerSettings={baseLayerSettings}
@@ -2310,7 +2338,33 @@ export default function App() {
 
           {/* 2D UV Texture Map Viewport */}
           {(viewMode === '2d' || viewMode === 'split') && (
-            <div className={`relative ${viewMode === 'split' ? 'w-1/2' : 'w-full'} h-full`}>
+                      {viewMode === 'split' && (
+            <div
+              role="separator"
+              aria-label="Resize 3D and 2D viewports"
+              aria-orientation="vertical"
+              aria-valuemin={25}
+              aria-valuemax={75}
+              aria-valuenow={Math.round(splitRatio * 100)}
+              tabIndex={0}
+              onPointerDown={handleSplitPointerDown}
+              onPointerUp={handleSplitPointerUp}
+              onPointerCancel={handleSplitPointerUp}
+              onLostPointerCapture={() => setIsSplitDragging(false)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowLeft') { event.preventDefault(); setSplitRatio(value => Math.max(0.25, value - 0.02)); }
+                if (event.key === 'ArrowRight') { event.preventDefault(); setSplitRatio(value => Math.min(0.75, value + 0.02)); }
+              }}
+              className="relative z-30 h-full w-2 shrink-0 cursor-col-resize touch-none bg-[#383838] hover:bg-[#3d7fb8] focus:outline-none focus:ring-1 focus:ring-inset focus:ring-[#7dd3fc]"
+              title="Drag to resize 3D / 2D viewports"
+            >
+              <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-[#777]" />
+            </div>
+          )}
+<div
+              className="relative h-full min-w-0 overflow-hidden"
+              style={{ flex: viewMode === 'split' ? '0 0 calc((100% - 8px) * ' + (1 - splitRatio) + ')' : '1 1 0%' }}
+            >
               <Viewport2D
                 layers={layers}
                 activeLayerId={activeLayerId}

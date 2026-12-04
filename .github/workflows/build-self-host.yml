@@ -18,7 +18,8 @@ permissions:
 
 concurrency:
   group: self-host-${{ github.ref }}
-  cancel-in-progress: true
+  # Serialize builds; do not cancel a run while it is committing generated bundles.
+  cancel-in-progress: false
 
 jobs:
   build-self-host:

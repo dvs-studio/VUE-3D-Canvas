@@ -133,6 +133,7 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
   const [checkedLayerIds, setCheckedLayerIds] = useState<string[]>([]);
   const [moveTargetGroupId, setMoveTargetGroupId] = useState('');
   const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const [conversionSubmenuOpen, setConversionSubmenuOpen] = useState(false);
   const [longPressMenu, setLongPressMenu] = useState<{ x: number; y: number } | null>(null);
   const longPressTimer = React.useRef<number | null>(null);
   const layerContextLongPressTimer = React.useRef<number | null>(null);
@@ -617,52 +618,30 @@ export const LayersPanel: React.FC<LayersPanelProps> = ({
             </div>
           )}
 
-          {onConvertToBump && !layers.find(l => l.id === contextMenu.layerId)?.isTextureFill && (
-            <button
-              onClick={() => {
-                onConvertToBump(contextMenu.layerId);
-                setContextMenu(null);
-              }}
-              className="w-full text-left px-3 py-1 hover:bg-[#3d7fb8] hover:text-white text-[#eee]"
-            >
-              Convert to Bump Map (Height)
-            </button>
-          )}
-
-          {onConvertToDisplacement && !layers.find(l => l.id === contextMenu.layerId)?.isTextureFill && (
-            <button
-              onClick={() => {
-                onConvertToDisplacement(contextMenu.layerId);
-                setContextMenu(null);
-              }}
-              className="w-full text-left px-3 py-1 hover:bg-[#3d7fb8] hover:text-white text-[#eee]"
-            >
-              Convert to Displacement
-            </button>
-          )}
-
-          {onConvertToReflection && !layers.find(l => l.id === contextMenu.layerId)?.isTextureFill && (
-            <button
-              onClick={() => {
-                onConvertToReflection(contextMenu.layerId);
-                setContextMenu(null);
-              }}
-              className="w-full text-left px-3 py-1 hover:bg-[#3d7fb8] hover:text-white text-[#eee]"
-            >
-              Convert to Reflection
-            </button>
-          )}
-
-          {onConvertToNormal && (
-            <button
-              onClick={() => {
-                onConvertToNormal(contextMenu.layerId);
-                setContextMenu(null);
-              }}
-              className="w-full text-left px-3 py-1 hover:bg-[#3d7fb8] hover:text-white text-[#eee]"
-            >
-              Convert to Normal Map (Sobel RGB)
-            </button>
+          {(onConvertToBump || onConvertToDisplacement || onConvertToNormal) && (
+            <div className="relative">
+              <button type="button" onClick={() => setConversionSubmenuOpen(value => !value)}
+                className="w-full text-left px-3 py-1.5 hover:bg-[#3d7fb8] text-[#eee] flex items-center justify-between">
+                <span>Displacement / Normal</span>
+                <span className="text-[9px] text-[#888]">{conversionSubmenuOpen ? '-' : '+'}</span>
+              </button>
+              {conversionSubmenuOpen && (
+                <div className="mx-2 mb-1 rounded border border-[#444] bg-[#242424] py-1">
+                  {onConvertToBump && !layers.find(l => l.id === contextMenu.layerId)?.isTextureFill && (
+                    <button type="button" onClick={() => { onConvertToBump(contextMenu.layerId); setContextMenu(null); }}
+                      className="block w-full text-left px-3 py-1.5 hover:bg-[#3d7fb8] text-[#ddd]">Convert to Bump / Height...</button>
+                  )}
+                  {onConvertToDisplacement && !layers.find(l => l.id === contextMenu.layerId)?.isTextureFill && (
+                    <button type="button" onClick={() => { onConvertToDisplacement(contextMenu.layerId); setContextMenu(null); }}
+                      className="block w-full text-left px-3 py-1.5 hover:bg-[#3d7fb8] text-[#ddd]">Convert to Displacement...</button>
+                  )}
+                  {onConvertToNormal && !layers.find(l => l.id === contextMenu.layerId)?.isTextureFill && (
+                    <button type="button" onClick={() => { onConvertToNormal(contextMenu.layerId); setContextMenu(null); }}
+                      className="block w-full text-left px-3 py-1.5 hover:bg-[#3d7fb8] text-[#ddd]">Convert to Normal Map</button>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           {onConvertToClipMask && (
