@@ -403,6 +403,7 @@ export interface XBlendProject {
     bumpRamp?: BumpRampStop[];
     normalLock?: boolean;
     maps?: { color?: string; emission?: string; height?: string; reflection?: string; normal?: string };
+    uvChannel?: string;
     layerRole?: Layer['layerRole'];
     maskTargetLayerId?: string;
     maskMode?: 'normal' | 'mix';
