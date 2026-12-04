@@ -1,4 +1,4 @@
-> Current handover pointer — 2026-12-04: read AGENTS.md first. Its 2026-12-04 archive-reconciliation block supersedes older dated PINs and self-host status in this historical architecture ledger. CI verification is recorded in CONVERSATION_LOG.md; manual visual/device acceptance remains separate.
+> Current handover pointer — 2026-12-04: read the newest top block of AGENTS.md first. Active work stays on main; all troubleshooting entries belong in DEBUG_TROUBLESHOOTING.md. Agents should inspect and use relevant Grok workspace skills/references under .Grok/ when applicable. Current UV N-panel accordion source edits are not yet build-verified or visually accepted.
 
 # AGENT_STATE.md - VUE 3D Canvas Architecture & Fast Tracking Ledger
 
